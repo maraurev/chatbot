@@ -2,16 +2,49 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BotProfile;
 use App\Models\Lead;
-use App\Models\LeadField;
+use App\Models\User;
+use App\Models\WhatsAppLine;
+use App\Services\LeadAssignment;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class LeadController extends Controller
 {
-    private function filtered(Request $request)
+    /** Perfiles que este usuario puede ver como pestañas. */
+    private function profilesFor(User $user)
     {
-        return Lead::with('contact')
+        if ($user->isAdmin()) {
+            return BotProfile::orderBy('name')->get();
+        }
+
+        $ids = WhatsAppLine::whereIn('id', $user->lineIds())->pluck('bot_profile_id')
+            ->merge(Lead::visibleTo($user)->distinct()->pluck('bot_profile_id'))
+            ->filter()->unique();
+
+        return BotProfile::whereIn('id', $ids)->orderBy('name')->get();
+    }
+
+    /** Líneas que el usuario puede usar como filtro. */
+    private function linesFor(User $user)
+    {
+        return $user->isAdmin()
+            ? WhatsAppLine::orderBy('name')->get()
+            : WhatsAppLine::whereIn('id', $user->lineIds())->orderBy('name')->get();
+    }
+
+    private function filtered(Request $request, ?BotProfile $profile)
+    {
+        $user = $request->user();
+
+        return Lead::with(['contact', 'line', 'assignee', 'profile'])
+            ->visibleTo($user)
+            ->when($profile, fn ($q) => $q->where('bot_profile_id', $profile->id))
+            ->when($request->vista === 'mios', fn ($q) => $q->where('assigned_user_id', $user->id))
+            ->when($request->vista === 'bolsa', fn ($q) => $q->whereNull('assigned_user_id'))
+            ->when($request->linea, fn ($q, $l) => $q->where('whatsapp_line_id', $l))
+            ->when($user->isAdmin() && $request->vendedor, fn ($q) => $q->where('assigned_user_id', $request->vendedor))
             ->when($request->status, fn ($q, $s) => $q->where('status', $s))
             ->when($request->q, function ($q, $term) {
                 $q->where(function ($w) use ($term) {
@@ -26,26 +59,60 @@ class LeadController extends Controller
             ->latest();
     }
 
+    /** Pestaña activa: id de perfil o "todos". */
+    private function currentProfile(Request $request, $profiles): ?BotProfile
+    {
+        $tab = $request->query('perfil');
+        if ($tab === 'todos') {
+            return null;
+        }
+
+        return $profiles->firstWhere('id', (int) $tab) ?? ($tab === null ? $profiles->first() : null);
+    }
+
     public function index(Request $request)
     {
+        $user = $request->user();
+        $profiles = $this->profilesFor($user);
+        $profile = $this->currentProfile($request, $profiles);
+
+        $counts = Lead::visibleTo($user)->selectRaw('bot_profile_id, count(*) as total')->groupBy('bot_profile_id')->pluck('total', 'bot_profile_id');
+        $poolCount = Lead::visibleTo($user)->whereNull('assigned_user_id')
+            ->when($profile, fn ($q) => $q->where('bot_profile_id', $profile->id))->count();
+
         return view('leads.index', [
-            'leads' => $this->filtered($request)->paginate(20)->withQueryString(),
-            'fields' => LeadField::where('active', true)->orderBy('sort')->get(),
+            'leads' => $this->filtered($request, $profile)->paginate(20)->withQueryString(),
+            'profiles' => $profiles,
+            'profile' => $profile,
+            'fields' => $profile ? $profile->activeFields()->get() : collect(),
+            'counts' => $counts,
+            'totalCount' => $counts->sum(),
+            'poolCount' => $poolCount,
+            'lines' => $this->linesFor($user),
+            'sellers' => $user->isAdmin() ? User::where('active', true)->orderBy('name')->get() : collect(),
         ]);
     }
 
-    public function show(Lead $lead)
+    public function show(Request $request, Lead $lead)
     {
-        $lead->load('contact.conversation.messages');
+        abort_unless($lead->canBeSeenBy($request->user()), 403);
+
+        $lead->load('contact', 'line', 'assignee', 'profile.fields');
+        $conversation = $lead->conversation()?->load('messages.user');
 
         return view('leads.show', [
             'lead' => $lead,
-            'fields' => LeadField::orderBy('sort')->get(),
+            'conversation' => $conversation,
+            'fields' => $lead->profile?->fields ?? collect(),
+            'canManage' => $this->canManage($request->user(), $lead),
+            'sellers' => $this->sellersFor($lead),
         ]);
     }
 
     public function update(Request $request, Lead $lead)
     {
+        abort_unless($this->canManage($request->user(), $lead), 403);
+
         $validated = $request->validate([
             'name' => ['nullable', 'string', 'max:255'],
             'interest' => ['nullable', 'string', 'max:255'],
@@ -61,9 +128,13 @@ class LeadController extends Controller
         return back()->with('ok', 'Lead actualizado.');
     }
 
-        /** Cambia solo el estado desde la tabla de leads (AJAX). */
+    /** Cambia solo el estado desde la tabla de leads (AJAX). */
     public function updateStatus(Request $request, Lead $lead)
     {
+        if (! $this->canManage($request->user(), $lead)) {
+            return response()->json(['ok' => false, 'error' => 'Primero toma este lead.'], 403);
+        }
+
         $data = $request->validate([
             'status' => ['required', Rule::in(array_keys(Lead::STATUSES))],
         ]);
@@ -72,37 +143,89 @@ class LeadController extends Controller
         return response()->json(['ok' => true, 'label' => $lead->statusLabel()]);
     }
 
-    public function destroy(Lead $lead)
+    /** El asesor toma un lead de la bolsa. */
+    public function take(Request $request, Lead $lead, LeadAssignment $assignment)
     {
+        abort_unless($lead->canBeSeenBy($request->user()), 403);
+
+        if (! $assignment->takeLead($lead, $request->user())) {
+            return back()->with('error', 'Otro asesor ya tomó este lead.');
+        }
+
+        return back()->with('ok', 'Lead tomado: ahora es tuyo.');
+    }
+
+    /** Solo admin: reasignar o devolver a la bolsa. */
+    public function assign(Request $request, Lead $lead, LeadAssignment $assignment)
+    {
+        abort_unless($request->user()->isAdmin(), 403);
+
+        $data = $request->validate(['user_id' => ['nullable', 'exists:users,id']]);
+        $user = ! empty($data['user_id']) ? User::find($data['user_id']) : null;
+        $assignment->assignLead($lead, $user);
+
+        return back()->with('ok', $user ? "Lead asignado a {$user->name}." : 'Lead devuelto a la bolsa.');
+    }
+
+    public function destroy(Request $request, Lead $lead)
+    {
+        abort_unless($request->user()->isAdmin(), 403);
         $lead->delete();
+
         return redirect()->route('leads.index')->with('ok', 'Lead eliminado.');
     }
 
-    /** Exporta los leads filtrados a CSV (se abre en Excel). */
+    /** Exporta los leads de la pestaña y filtros actuales a CSV (se abre en Excel). */
     public function export(Request $request)
     {
-        $fields = LeadField::orderBy('sort')->get();
-        $leads = $this->filtered($request)->get();
+        $user = $request->user();
+        $profiles = $this->profilesFor($user);
+        $profile = $this->currentProfile($request, $profiles);
+        $fields = $profile ? $profile->fields()->get() : collect();
+        $leads = $this->filtered($request, $profile)->get();
 
-        return response()->streamDownload(function () use ($leads, $fields) {
+        $name = 'leads-' . ($profile ? \Illuminate\Support\Str::slug($profile->name) : 'todos') . '-' . now()->format('Ymd-His') . '.csv';
+
+        return response()->streamDownload(function () use ($leads, $fields, $profile) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF"); // BOM para que Excel lea tildes
             fputcsv($out, array_merge(
-                ['ID', 'Fecha', 'Teléfono', 'Nombre', 'Interés', 'Estado'],
-                $fields->pluck('label')->all(),
+                ['ID', 'Fecha', 'Línea', 'Perfil', 'Asesor', 'Teléfono', 'Nombre', 'Interés', 'Estado'],
+                $profile ? $fields->pluck('label')->all() : ['Datos'],
                 ['Resumen', 'Notas']
             ), ';');
 
             foreach ($leads as $l) {
-                $row = [$l->id, $l->created_at->format('Y-m-d H:i'), $l->contact?->phone, $l->name, $l->interest, $l->statusLabel()];
-                foreach ($fields as $f) {
-                    $row[] = $l->data[$f->key] ?? '';
+                $row = [
+                    $l->id, $l->created_at->format('Y-m-d H:i'), $l->line?->name, $l->profile?->name,
+                    $l->assignee?->name ?? 'Bolsa', $l->contact?->phone, $l->name, $l->interest, $l->statusLabel(),
+                ];
+                if ($profile) {
+                    foreach ($fields as $f) {
+                        $row[] = $l->data[$f->key] ?? '';
+                    }
+                } else {
+                    $row[] = collect((array) $l->data)->map(fn ($v, $k) => "{$k}: {$v}")->implode(' | ');
                 }
                 $row[] = $l->summary;
                 $row[] = $l->notes;
                 fputcsv($out, $row, ';');
             }
             fclose($out);
-        }, 'leads-' . now()->format('Ymd-His') . '.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, $name, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    private function canManage(User $user, Lead $lead): bool
+    {
+        return $user->isAdmin() || (int) $lead->assigned_user_id === (int) $user->id;
+    }
+
+    /** Asesores que pueden recibir el lead: los de su línea y los administradores. */
+    private function sellersFor(Lead $lead)
+    {
+        return User::where('active', true)
+            ->where(fn ($q) => $q->where('role', 'admin')
+                ->orWhereHas('lines', fn ($l) => $l->where('whatsapp_lines.id', $lead->whatsapp_line_id)))
+            ->orderBy('name')->get();
     }
 }

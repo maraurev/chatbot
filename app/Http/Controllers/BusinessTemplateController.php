@@ -2,81 +2,76 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BotProfile;
 use App\Models\BusinessTemplate;
 use App\Services\TemplateManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 
+/** Mis plantillas: copias guardadas de perfiles, para crear perfiles nuevos o llevarlas a otra instalación. */
 class BusinessTemplateController extends Controller
 {
     public function __construct(private TemplateManager $manager) {}
 
-    private function back(string $message, string $type = 'ok')
+    private function done(string $message, string $type = 'ok')
     {
-        return redirect()->route('settings.index', ['tab' => 'plantillas'])->with($type, $message);
+        return redirect()->route('profiles.index')->with($type, $message);
     }
 
-    /** Guarda la configuración actual como una plantilla nueva. */
+    /** Guarda un perfil como plantilla. */
     public function store(Request $request)
     {
         $data = $request->validate([
+            'bot_profile_id' => ['required', 'exists:bot_profiles,id'],
             'name' => ['required', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:500'],
         ]);
 
-        BusinessTemplate::create($data + [
-            'data' => $this->manager->snapshot($request->boolean('include_catalog')),
+        $profile = BotProfile::findOrFail($data['bot_profile_id']);
+        BusinessTemplate::create([
+            'name' => $data['name'],
+            'description' => $data['description'] ?? null,
+            'data' => $this->manager->snapshot($profile, $request->boolean('include_catalog')),
             'created_by' => $request->user()->id,
         ]);
 
-        return $this->back("Plantilla «{$data['name']}» guardada.");
+        return $this->done("Plantilla «{$data['name']}» guardada.");
     }
 
-    /** Renombrar / cambiar descripción y, opcionalmente, actualizar con la configuración actual. */
+    /** Renombrar o actualizar su contenido con un perfil. */
     public function update(Request $request, BusinessTemplate $template)
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:500'],
+            'bot_profile_id' => ['nullable', 'exists:bot_profiles,id'],
         ]);
 
-        if ($request->boolean('refresh')) {
-            $data['data'] = $this->manager->snapshot($request->boolean('include_catalog'));
+        $refresh = $request->boolean('refresh') && ! empty($data['bot_profile_id']);
+        if ($refresh) {
+            $data['data'] = $this->manager->snapshot(BotProfile::findOrFail($data['bot_profile_id']), $request->boolean('include_catalog'));
         }
+        unset($data['bot_profile_id']);
         $template->update($data);
 
-        return $this->back($request->boolean('refresh')
-            ? "Plantilla «{$template->name}» actualizada con la configuración actual."
-            : 'Plantilla actualizada.');
+        return $this->done($refresh ? "Plantilla «{$template->name}» actualizada." : 'Plantilla actualizada.');
     }
 
     public function destroy(BusinessTemplate $template)
     {
         $template->delete();
 
-        return $this->back('Plantilla eliminada.');
+        return $this->done('Plantilla eliminada.');
     }
 
-    public function apply(Request $request, BusinessTemplate $template)
-    {
-        $data = $request->validate([
-            'catalog_mode' => ['required', Rule::in(['none', 'add', 'replace'])],
-        ]);
-
-        $this->manager->apply($template->data, $data['catalog_mode']);
-
-        return $this->back("Plantilla «{$template->name}» aplicada. Revisa los campos del lead y las instrucciones del bot.");
-    }
-
-    /** Descarga la plantilla como .json (para respaldo o para llevarla a otra instalación). */
+    /** Descarga la plantilla como .json (respaldo o para llevarla a otra instalación). */
     public function export(BusinessTemplate $template)
     {
         $payload = [
             'name' => $template->name,
             'description' => $template->description,
             'exported_at' => now()->toIso8601String(),
-        ] + $template->data;
+        ] + $this->manager->sanitize($template->data);
 
         return response()->streamDownload(
             fn () => print(json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)),
@@ -91,7 +86,7 @@ class BusinessTemplateController extends Controller
 
         $json = json_decode((string) file_get_contents($request->file('file')->getRealPath()), true);
         if (! is_array($json) || empty($json['fields'])) {
-            return $this->back('El archivo no es una plantilla válida (debe ser un .json exportado desde este sistema).', 'error');
+            return $this->done('El archivo no es una plantilla válida (debe ser un .json exportado desde este sistema).', 'error');
         }
 
         $name = trim((string) ($json['name'] ?? '')) ?: 'Plantilla importada';
@@ -102,6 +97,6 @@ class BusinessTemplateController extends Controller
             'created_by' => $request->user()->id,
         ]);
 
-        return $this->back("Plantilla «{$name}» importada.");
+        return $this->done("Plantilla «{$name}» importada.");
     }
 }

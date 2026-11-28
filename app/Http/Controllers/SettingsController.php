@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Setting;
-use App\Services\BusinessPresets;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\Rule;
@@ -16,9 +15,10 @@ class SettingsController extends Controller
             'company_name', 'company_business', 'company_description', 'company_address',
             'company_city', 'company_hours', 'company_phone', 'company_email', 'company_website',
         ],
-        'bot' => ['bot_enabled', 'bot_tone', 'bot_welcome', 'bot_instructions', 'bot_fallback_message'],
+        'bot' => ['bot_enabled'],
         'ia' => ['ai_base_url', 'ai_api_key', 'ai_model', 'ai_temperature'],
-        'whatsapp' => ['wa_phone_number_id', 'wa_access_token', 'wa_verify_token', 'wa_app_secret', 'wa_api_version'],
+        // El Phone Number ID y el token ahora son de cada línea (módulo Líneas)
+        'whatsapp' => ['wa_verify_token', 'wa_app_secret', 'wa_api_version'],
     ];
 
     public function index()
@@ -34,7 +34,6 @@ class SettingsController extends Controller
         return view('settings.index', [
             'v' => $values,
             'secretsSet' => $secretsSet,
-            'presets' => BusinessPresets::all(),
             'webhookUrl' => url('/webhook/whatsapp'),
         ]);
     }
@@ -119,14 +118,5 @@ class SettingsController extends Controller
             ->values();
 
         return response()->json(['ok' => true, 'models' => $models]);
-    }
-
-    public function applyPreset(Request $request)
-    {
-        $data = $request->validate(['preset' => ['required', Rule::in(array_keys(BusinessPresets::all()))]]);
-        BusinessPresets::apply($data['preset'], $request->boolean('with_samples'));
-
-        return redirect()->route('settings.index', ['tab' => 'plantillas'])
-            ->with('ok', 'Plantilla aplicada. Revisa los campos del lead, el catálogo y las instrucciones del bot.');
     }
 }

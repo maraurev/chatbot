@@ -4,15 +4,15 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Contact extends Model
 {
     protected $fillable = ['phone', 'name', 'channel'];
 
-    public function conversation(): HasOne
+    /** Un cliente puede escribir a varias líneas: una conversación por línea. */
+    public function conversations(): HasMany
     {
-        return $this->hasOne(Conversation::class);
+        return $this->hasMany(Conversation::class);
     }
 
     public function leads(): HasMany

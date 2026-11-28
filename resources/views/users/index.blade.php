@@ -8,7 +8,7 @@
 <div class="bg-white rounded-xl shadow-sm overflow-x-auto">
     <table class="w-full text-sm">
         <thead class="bg-slate-50 text-left text-xs uppercase text-slate-500">
-            <tr><th class="px-4 py-3">Usuario</th><th class="px-4 py-3">Rol</th><th class="px-4 py-3">Módulos</th><th class="px-4 py-3">Estado</th><th class="px-4 py-3">Último ingreso</th><th></th></tr>
+            <tr><th class="px-4 py-3">Usuario</th><th class="px-4 py-3">Rol</th><th class="px-4 py-3">Líneas</th><th class="px-4 py-3">Módulos</th><th class="px-4 py-3">Estado</th><th class="px-4 py-3">Último ingreso</th><th></th></tr>
         </thead>
         <tbody class="divide-y">
         @foreach ($users as $u)
@@ -20,6 +20,7 @@
                 <td class="px-4 py-3">
                     <span class="text-xs rounded-full px-2 py-0.5 {{ $u->isAdmin() ? 'bg-purple-100 text-purple-800' : 'bg-slate-100 text-slate-700' }}">{{ $u->roleLabel() }}</span>
                 </td>
+                <td class="px-4 py-3 text-xs text-slate-600">{{ $u->lines->pluck('name')->implode(', ') ?: '—' }}</td>
                 <td class="px-4 py-3 text-xs text-slate-600">
                     @if ($u->isAdmin())
                         Todos

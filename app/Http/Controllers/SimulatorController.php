@@ -3,12 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Models\Contact;
+use App\Models\Conversation;
+use App\Models\Lead;
+use App\Models\WhatsAppLine;
 use App\Services\ChatbotService;
 use Illuminate\Http\Request;
 
 /**
- * Simulador: prueba el bot desde el panel sin WhatsApp.
+ * Simulador: prueba el bot desde el panel sin WhatsApp, eligiendo la línea (y por lo tanto su perfil).
  * Usa exactamente la misma lógica (IA, herramientas, leads) que el webhook real.
+ * Los leads de prueba quedan asignados a quien prueba, así no ensucian la bolsa.
  */
 class SimulatorController extends Controller
 {
@@ -17,14 +21,37 @@ class SimulatorController extends Controller
         return 'SIM-' . $request->user()->id;
     }
 
+    private function linesFor(Request $request)
+    {
+        $user = $request->user();
+
+        return WhatsAppLine::with('profile')->where('active', true)
+            ->when(! $user->isAdmin(), fn ($q) => $q->whereIn('id', $user->lineIds()))
+            ->orderBy('name')->get();
+    }
+
+    private function currentLine(Request $request): ?WhatsAppLine
+    {
+        $lines = $this->linesFor($request);
+
+        return $lines->firstWhere('id', (int) $request->input('linea')) ?? $lines->first();
+    }
+
     public function index(Request $request, ChatbotService $bot)
     {
-        $conversation = $bot->conversationFor($this->phone($request), 'Cliente de prueba', 'simulador');
+        $line = $this->currentLine($request);
+        if (! $line) {
+            return view('simulator.index', ['line' => null, 'lines' => collect(), 'conversation' => null, 'lead' => null]);
+        }
+
+        $conversation = $bot->conversationFor($this->phone($request), 'Cliente de prueba', $line, 'simulador', $request->user()->id);
         $conversation->load('messages');
 
         return view('simulator.index', [
+            'line' => $line,
+            'lines' => $this->linesFor($request),
             'conversation' => $conversation,
-            'lead' => $bot->openLead($conversation->contact),
+            'lead' => $bot->openLead($conversation),
         ]);
     }
 
@@ -32,11 +59,14 @@ class SimulatorController extends Controller
     {
         $data = $request->validate(['message' => ['required', 'string', 'max:2000']]);
 
-        $conversation = $bot->conversationFor($this->phone($request), 'Cliente de prueba', 'simulador');
+        $line = $this->currentLine($request);
+        abort_unless($line, 422);
+
+        $conversation = $bot->conversationFor($this->phone($request), 'Cliente de prueba', $line, 'simulador', $request->user()->id);
         $bot->storeInbound($conversation, $data['message']);
         $reply = $bot->reply($conversation);
 
-        $lead = $bot->openLead($conversation->contact->fresh());
+        $lead = $bot->openLead($conversation);
 
         return response()->json([
             'reply' => $reply?->body,
@@ -54,8 +84,17 @@ class SimulatorController extends Controller
 
     public function reset(Request $request)
     {
-        Contact::where('phone', $this->phone($request))->delete(); // borra conversación y leads de prueba en cascada
+        $line = $this->currentLine($request);
+        $contact = Contact::where('phone', $this->phone($request))->first();
 
-        return redirect()->route('simulator.index')->with('ok', 'Simulación reiniciada.');
+        if ($contact && $line) {
+            Lead::where('contact_id', $contact->id)->where('whatsapp_line_id', $line->id)->delete();
+            Conversation::where('contact_id', $contact->id)->where('whatsapp_line_id', $line->id)->delete();
+            if (! $contact->conversations()->exists()) {
+                $contact->delete();
+            }
+        }
+
+        return redirect()->route('simulator.index', ['linea' => $line?->id])->with('ok', 'Simulación reiniciada.');
     }
 }

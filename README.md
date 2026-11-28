@@ -1,58 +1,63 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Chatbot de WhatsApp con IA (Laravel)
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Panel para atender clientes por WhatsApp con IA, con varias líneas (números), perfiles de bot y una bolsa de leads compartida entre asesores.
 
-## About Laravel
+## Módulos
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+| Módulo | Quién | Para qué |
+|---|---|---|
+| **Inicio** | Todos | Resumen: leads, bolsa, requieren atención, consumo de IA del mes (admin) |
+| **Leads** | Permiso *Leads* | Una pestaña por perfil de bot con sus propias columnas + pestaña "Todos". Filtros por línea, asesor, estado y fechas. Vistas *Mis leads* / *📥 Bolsa*. Exportar CSV |
+| **Conversaciones** | Permiso *Conversaciones* | Chats por línea. Tomar de la bolsa, pausar el bot y responder (sale por la línea del cliente) |
+| **Simulador** | Permiso *Simulador* | Probar el bot eligiendo la línea (y su perfil), sin WhatsApp |
+| **Catálogo / Información** | Permisos propios | Productos, máquinas, paquetes y FAQ de la empresa (compartidos por todos los perfiles) |
+| **Perfiles de bot** | Permiso *Perfiles* | Tono, saludo, instrucciones, campos del lead y qué parte del catálogo usa. Plantillas: crear perfiles desde plantillas base o propias, exportar/importar |
+| **Líneas WhatsApp** | Solo admin | Cada número: Phone Number ID, token, perfil, asesores, bot encendido/apagado y consumo de IA |
+| **Usuarios** | Solo admin | Roles, permisos por módulo y líneas que atiende cada asesor |
+| **Configuración** | Permiso *Configuración* | Empresa, interruptor general del bot, IA (proveedor/modelo/API key) y datos de la app de Meta |
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+### Cómo se reparten los leads (bolsa compartida)
+1. Un cliente escribe a una línea → el bot atiende y registra el lead **sin asesor** (bolsa de esa línea).
+2. Todos los asesores de esa línea lo ven en **📥 Bolsa**; el primero que pulsa **Tomar** (o responde) se lo queda. La toma es atómica: si dos lo toman a la vez, gana uno.
+3. El admin ve todo, filtra por línea y asesor, reasigna o devuelve a la bolsa, y puede responder cualquier conversación. La respuesta siempre sale por el número al que escribió el cliente y queda registrado quién la escribió.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Instalación local (XAMPP)
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+composer install
+cp .env.example .env        # configurar DB_* (MySQL de XAMPP), APP_LOCALE=es, APP_TIMEZONE=America/Lima
+php artisan key:generate
+php artisan migrate --seed  # crea admin@admin.com / admin123, un perfil "Ventas" y la "Línea 1"
+php artisan serve
+php artisan queue:work      # en otra terminal: procesa los mensajes de WhatsApp
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+### Actualizar una instalación existente a la Fase 1 (líneas y perfiles)
+```bash
+git pull
+composer install
+php artisan migrate
+php artisan optimize:clear
+```
+La migración convierte la configuración actual del bot en el perfil **"Principal"**, el número de *Configuración → WhatsApp* en la **"Línea 1"** (con su token), asigna todos los usuarios a esa línea y conserva todas las conversaciones y leads. **Haz una copia de la base de datos antes** (phpMyAdmin → Exportar).
 
-## Contributing
+## WhatsApp (Cloud API)
+- Una sola URL de webhook para todas las líneas: `https://TU-DOMINIO/webhook/whatsapp` (en local, con ngrok). Suscribirse al campo **messages**.
+- El sistema identifica la línea por el `phone_number_id` que envía Meta. Si llega un mensaje de un número no registrado como línea activa, se ignora (queda en el log).
+- *Configuración → WhatsApp*: Verify Token, App Secret y versión de la Graph API (comunes a la app de Meta).
+- *Líneas*: Phone Number ID y Access Token de cada número.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## Pruebas
+```bash
+php artisan test
+```
+`tests/Feature/Fase1LineasPerfilesTest.php` cubre: ruteo del webhook por línea, respuesta por la línea correcta, una conversación por cliente y línea, bolsa y toma de leads, visibilidad por asesor, pestañas por perfil, simulador, bot apagado por línea y plantillas. La IA y WhatsApp se simulan con `Http::fake`.
 
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Estructura
+```
+app/Services/ChatbotService.php   motor: perfil de la línea, IA, herramientas, registro de consumo
+app/Services/PromptBuilder.php    instrucciones = empresa + perfil + catálogo + información
+app/Services/LeadAssignment.php   bolsa: tomar / asignar / devolver
+app/Services/TemplateManager.php  plantillas ↔ perfiles
+app/Models/WhatsAppLine.php, BotProfile.php, ProfileField.php, AiUsage.php
+```

@@ -31,8 +31,8 @@ class ProcessIncomingMessage implements ShouldQueue
 
     public function handle(ChatbotService $bot, WhatsAppService $wa): void
     {
-        $conversation = Conversation::with('contact')->find($this->conversationId);
-        if (! $conversation) {
+        $conversation = Conversation::with('contact', 'line')->find($this->conversationId);
+        if (! $conversation || ! $conversation->line) {
             return;
         }
 
@@ -43,11 +43,11 @@ class ProcessIncomingMessage implements ShouldQueue
 
         $reply = $bot->reply($conversation);
         if (! $reply) {
-            return; // bot apagado en esta conversación
+            return; // bot apagado (global, en la línea o en esta conversación)
         }
 
         try {
-            $waId = $wa->sendText($conversation->contact->phone, $reply->body);
+            $waId = $wa->sendText($conversation->line, $conversation->contact->phone, $reply->body);
             $reply->update(['wa_message_id' => $waId, 'status' => 'enviado']);
         } catch (\Throwable $e) {
             Log::error('Envío WhatsApp: ' . $e->getMessage());

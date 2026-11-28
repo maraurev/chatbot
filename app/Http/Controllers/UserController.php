@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Models\WhatsAppLine;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -11,25 +12,34 @@ class UserController extends Controller
 {
     public function index()
     {
-        return view('users.index', ['users' => User::orderByDesc('active')->orderBy('name')->get()]);
+        return view('users.index', ['users' => User::with('lines')->orderByDesc('active')->orderBy('name')->get()]);
     }
 
     public function create()
     {
-        return view('users.form', ['user' => new User(['role' => 'usuario', 'active' => true, 'permissions' => ['leads', 'conversations']])]);
+        return view('users.form', [
+            'user' => new User(['role' => 'usuario', 'active' => true, 'permissions' => ['leads', 'conversations']]),
+            'lines' => WhatsAppLine::orderBy('name')->get(),
+            'userLines' => [],
+        ]);
     }
 
     public function store(Request $request)
     {
         $data = $this->validated($request);
-        User::create($data);
+        $user = User::create($data);
+        $user->lines()->sync($request->input('lines', []));
 
         return redirect()->route('users.index')->with('ok', 'Usuario creado.');
     }
 
     public function edit(User $user)
     {
-        return view('users.form', compact('user'));
+        return view('users.form', [
+            'user' => $user,
+            'lines' => WhatsAppLine::orderBy('name')->get(),
+            'userLines' => $user->lines()->pluck('whatsapp_lines.id')->all(),
+        ]);
     }
 
     public function update(Request $request, User $user)
@@ -49,6 +59,7 @@ class UserController extends Controller
             unset($data['password']);
         }
         $user->update($data);
+        $user->lines()->sync($request->input('lines', []));
 
         return redirect()->route('users.index')->with('ok', 'Usuario actualizado.');
     }
@@ -76,10 +87,13 @@ class UserController extends Controller
             'role' => ['required', Rule::in(array_keys(User::ROLES))],
             'permissions' => ['nullable', 'array'],
             'permissions.*' => [Rule::in(array_keys(User::MODULES))],
+            'lines' => ['nullable', 'array'],
+            'lines.*' => ['integer', 'exists:whatsapp_lines,id'],
         ]);
 
         $data['active'] = $request->boolean('active');
         $data['permissions'] = $data['role'] === 'admin' ? [] : array_values($data['permissions'] ?? []);
+        unset($data['lines']);
 
         return $data;
     }

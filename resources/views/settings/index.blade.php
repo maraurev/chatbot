@@ -2,7 +2,7 @@
 @section('title', 'Configuración')
 @section('content')
 @php
-    $tabs = ['empresa' => '🏢 Empresa', 'bot' => '🤖 Bot', 'ia' => '🧠 Inteligencia artificial', 'whatsapp' => '📱 WhatsApp', 'plantillas' => '🧩 Plantillas de rubro'];    $input = 'w-full border rounded-lg px-3 py-2';
+    $tabs = ['empresa' => '🏢 Empresa', 'bot' => '🤖 Bot', 'ia' => '🧠 Inteligencia artificial', 'whatsapp' => '📱 WhatsApp (app de Meta)'];    $input = 'w-full border rounded-lg px-3 py-2';
 @endphp
 <div x-data="{ tab: '{{ request('tab', 'empresa') }}' }">
     <div class="flex flex-wrap gap-2 mb-6">
@@ -34,15 +34,8 @@
     {{-- BOT --}}
     <form x-show="tab === 'bot'" x-cloak method="POST" action="{{ route('settings.update', 'bot') }}" class="bg-white rounded-xl shadow-sm p-6 max-w-3xl space-y-4 text-sm">
         @csrf
-        <label class="flex items-center gap-2 font-medium"><input type="checkbox" name="bot_enabled" value="1" @checked(($v['bot_enabled'] ?? '1') === '1')> Bot encendido (si lo apagas, no responde a nadie)</label>
-        <div><label class="block font-medium mb-1">Tono</label><input name="bot_tone" value="{{ $v['bot_tone'] }}" class="{{ $input }}" placeholder="amable, cercano y profesional"></div>
-        <div><label class="block font-medium mb-1">Saludo de bienvenida</label><input name="bot_welcome" value="{{ $v['bot_welcome'] }}" class="{{ $input }}"></div>
-        <div>
-            <label class="block font-medium mb-1">Instrucciones del negocio</label>
-            <p class="text-xs text-slate-500 mb-1">Reglas propias: cómo recomendar, qué preguntar, qué no prometer, cuándo derivar a un asesor. Una por línea.</p>
-            <textarea name="bot_instructions" rows="8" class="{{ $input }} font-mono text-xs">{{ $v['bot_instructions'] }}</textarea>
-        </div>
-        <div><label class="block font-medium mb-1">Mensaje si falla la IA</label><input name="bot_fallback_message" value="{{ $v['bot_fallback_message'] }}" class="{{ $input }}"></div>
+        <label class="flex items-center gap-2 font-medium"><input type="checkbox" name="bot_enabled" value="1" @checked(($v['bot_enabled'] ?? '1') === '1')> Bot encendido en todas las líneas (interruptor general)</label>
+        <p class="text-slate-600">El tono, el saludo, las instrucciones y los campos del lead ahora se configuran en cada <a href="{{ route('profiles.index') }}" class="text-emerald-700 underline">perfil de bot</a>, y cada línea usa un perfil. También puedes apagar el bot solo en una línea desde <a href="{{ route('lines.index') }}" class="text-emerald-700 underline">Líneas WhatsApp</a>.</p>
         <button class="bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg px-5 py-2">Guardar</button>
     </form>
 
@@ -100,19 +93,12 @@
     <form x-show="tab === 'whatsapp'" x-cloak method="POST" action="{{ route('settings.update', 'whatsapp') }}" class="bg-white rounded-xl shadow-sm p-6 max-w-3xl space-y-4 text-sm">
         @csrf
         <div class="rounded-lg bg-slate-50 border p-4 space-y-2">
-            <div class="font-medium">Datos para configurar en Meta for Developers → WhatsApp → Configuración</div>
+            <div class="font-medium">Datos de la app de Meta (comunes a todas las líneas)</div>
             <div><span class="text-slate-500">URL de devolución de llamada:</span> <code class="bg-white border rounded px-1">{{ $webhookUrl }}</code></div>
-            <p class="text-xs text-amber-700">En local esta URL no es pública. Usa ngrok (ver README) y pega en Meta la URL https de ngrok + <code>/webhook/whatsapp</code>. Suscríbete al campo <strong>messages</strong>.</p>
+            <p class="text-xs text-amber-700">En local esta URL no es pública. Usa ngrok y pega en Meta la URL https de ngrok + <code>/webhook/whatsapp</code>. Suscríbete al campo <strong>messages</strong>. Es la misma URL para todos los números.</p>
+            <p class="text-xs text-slate-600">El <strong>Phone Number ID</strong> y el <strong>Access Token</strong> de cada número se configuran en <a href="{{ route('lines.index') }}" class="text-emerald-700 underline">Líneas WhatsApp</a>.</p>
         </div>
-        <div class="grid md:grid-cols-2 gap-4">
-            <div><label class="block font-medium mb-1">Phone Number ID</label><input name="wa_phone_number_id" value="{{ $v['wa_phone_number_id'] }}" class="{{ $input }} font-mono"></div>
-            <div><label class="block font-medium mb-1">Versión de la Graph API</label><input name="wa_api_version" value="{{ $v['wa_api_version'] }}" class="{{ $input }} font-mono" placeholder="v21.0"></div>
-        </div>
-        <div>
-            <label class="block font-medium mb-1">Access Token</label>
-            <input name="wa_access_token" type="password" autocomplete="new-password" class="{{ $input }} font-mono" placeholder="{{ $secretsSet['wa_access_token'] ? '•••••••• (guardado — déjalo vacío para conservarlo)' : 'EAAG...' }}">
-            <p class="text-xs text-slate-500 mt-1">El token temporal de Meta dura 24 h. Para uso continuo crea un usuario del sistema con token permanente.</p>
-        </div>
+        <div><label class="block font-medium mb-1">Versión de la Graph API</label><input name="wa_api_version" value="{{ $v['wa_api_version'] }}" class="{{ $input }} font-mono" placeholder="v21.0"></div>
         <div><label class="block font-medium mb-1">Verify Token (lo inventas tú y lo pegas igual en Meta)</label><input name="wa_verify_token" value="{{ $v['wa_verify_token'] }}" class="{{ $input }} font-mono"></div>
         <div>
             <label class="block font-medium mb-1">App Secret (recomendado)</label>
@@ -122,23 +108,6 @@
         <button class="bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg px-5 py-2">Guardar</button>
     </form>
 
-    {{-- PLANTILLAS --}}
-    <div x-show="tab === 'plantillas'" x-cloak class="max-w-6xl">
-        <p class="text-sm text-slate-600 mb-4">Adapta el bot a un rubro con un clic: cambia los <strong>campos del lead</strong>, el tono, el saludo y las instrucciones. Los datos de la empresa no se tocan. Opcionalmente agrega ítems e información de ejemplo (no borra los que ya tienes).</p>
-                @include('templates._section')
-        <div class="grid md:grid-cols-3 gap-4">
-            @foreach ($presets as $key => $preset)
-                <form method="POST" action="{{ route('settings.preset') }}" class="bg-white rounded-xl shadow-sm p-5 text-sm flex flex-col" onsubmit="return confirm('Se reemplazarán los campos del lead y las instrucciones del bot. ¿Continuar?')">
-                    @csrf
-                    <input type="hidden" name="preset" value="{{ $key }}">
-                    <div class="font-semibold mb-2">{{ $preset['label'] }}</div>
-                    <div class="text-xs text-slate-500 mb-3">Campos: {{ collect($preset['fields'])->pluck('label')->implode(', ') }}</div>
-                    <label class="flex items-center gap-2 text-xs mb-3 mt-auto"><input type="checkbox" name="with_samples" value="1"> Agregar datos de ejemplo</label>
-                    <button class="bg-slate-800 text-white rounded-lg py-2">Aplicar</button>
-                </form>
-            @endforeach
-        </div>
-    </div>
 </div>
 <script>
 function aiSettings(cfg) {

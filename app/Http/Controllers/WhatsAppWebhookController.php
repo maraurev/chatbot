@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Jobs\ProcessIncomingMessage;
 use App\Models\Message;
 use App\Models\Setting;
+use App\Models\WhatsAppLine;
 use App\Services\ChatbotService;
 use App\Services\WhatsAppService;
 use Illuminate\Http\Request;
@@ -38,7 +39,14 @@ class WhatsAppWebhookController extends Controller
                 continue;
             }
 
-            $conversation = $bot->conversationFor($in['from'], $in['name']);
+            // ¿A qué línea (número) escribió el cliente?
+            $line = WhatsAppLine::where('phone_number_id', $in['phone_number_id'])->where('active', true)->first();
+            if (! $line) {
+                Log::warning('Mensaje para un número no registrado como línea activa: ' . ($in['phone_number_id'] ?? 'sin id'));
+                continue;
+            }
+
+            $conversation = $bot->conversationFor($in['from'], $in['name'], $line);
             $text = $in['text'] ?? '[El cliente envió un ' . $in['type'] . '. Por ahora solo puedes leer texto: pídele amablemente que escriba su consulta.]';
             $message = $bot->storeInbound($conversation, $text, $in['wa_id']);
 

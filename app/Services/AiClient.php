@@ -13,6 +13,9 @@ use RuntimeException;
  */
 class AiClient
 {
+    /** Tokens consumidos en la última llamada (prompt_tokens, completion_tokens, total_tokens). */
+    public ?array $lastUsage = null;
+
     public function isConfigured(): bool
     {
         return (bool) Setting::get('ai_api_key', env('AI_API_KEY')) && (bool) Setting::get('ai_model');
@@ -63,6 +66,8 @@ class AiClient
             $error = $response->json('error.message') ?? $response->body();
             throw new RuntimeException('Error de la API de IA (' . $response->status() . '): ' . mb_substr((string) $error, 0, 500));
         }
+
+        $this->lastUsage = $response->json('usage');
 
         $message = $response->json('choices.0.message');
         if (! is_array($message)) {

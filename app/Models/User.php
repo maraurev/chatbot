@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -17,7 +18,7 @@ class User extends Authenticatable
         'simulator' => 'Simulador',
         'catalog' => 'Catálogo',
         'knowledge' => 'Información',
-        'fields' => 'Campos del lead',
+        'profiles' => 'Perfiles de bot (instrucciones, campos del lead, plantillas)',
         'settings' => 'Configuración (empresa, bot, IA, WhatsApp)',
     ];
 
@@ -41,18 +42,32 @@ class User extends Authenticatable
         ];
     }
 
+    private ?array $lineIdsCache = null;
+
+    /** Líneas de WhatsApp que atiende este usuario. */
+    public function lines(): BelongsToMany
+    {
+        return $this->belongsToMany(WhatsAppLine::class, 'line_user', 'user_id', 'whatsapp_line_id');
+    }
+
+    /** @return int[] */
+    public function lineIds(): array
+    {
+        return $this->lineIdsCache ??= $this->lines()->pluck('whatsapp_lines.id')->map(fn ($id) => (int) $id)->all();
+    }
+
     public function isAdmin(): bool
     {
         return $this->role === 'admin';
     }
 
-    /** El administrador accede a todo; el módulo "users" es solo para administradores. */
+    /** El administrador accede a todo; "users" y "lines" son solo para administradores. */
     public function canAccess(string $module): bool
     {
         if ($this->isAdmin()) {
             return true;
         }
-        if ($module === 'users') {
+        if (in_array($module, ['users', 'lines'], true)) {
             return false;
         }
 

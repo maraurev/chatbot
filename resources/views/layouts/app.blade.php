@@ -19,11 +19,16 @@
         ['simulator.index', 'Simulador', '🧪', 'simulator'],
         ['catalog.index', 'Catálogo', '📦', 'catalog'],
         ['knowledge.index', 'Información', '📚', 'knowledge'],
-        ['fields.index', 'Campos del lead', '📝', 'fields'],
+        ['profiles.index', 'Perfiles de bot', '🤖', 'profiles'],
+        ['lines.index', 'Líneas WhatsApp', '📱', 'lines'],
         ['settings.index', 'Configuración', '⚙️', 'settings'],
         ['users.index', 'Usuarios', '👥', 'users'],
     ])->filter(fn ($i) => $i[3] === null || $user->canAccess($i[3]));
-    $atencion = $user->canAccess('leads') ? \App\Models\Lead::where('status', 'requiere_atencion')->count() : 0;
+    // Badge de Leads: lo que espera en la bolsa + lo que requiere atención
+    $atencion = $user->canAccess('leads')
+        ? \App\Models\Lead::visibleTo($user)->where(fn ($q) => $q->where('status', 'requiere_atencion')
+            ->orWhere(fn ($p) => $p->whereNull('assigned_user_id')->whereIn('status', ['nuevo', 'en_proceso'])))->count()
+        : 0;
 @endphp
 <div x-data="{ open: false }" class="min-h-screen md:flex">
     <aside :class="open ? 'block' : 'hidden'" class="md:block md:w-60 bg-slate-900 text-slate-200 md:min-h-screen shrink-0">

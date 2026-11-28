@@ -2,15 +2,9 @@
 
 namespace App\Services;
 
-use App\Models\CatalogItem;
-use App\Models\KnowledgeEntry;
-use App\Models\LeadField;
-use App\Models\Setting;
-use Illuminate\Support\Facades\DB;
-
 /**
- * Plantillas de rubro: configuran de un clic los campos del lead, el tono,
- * las instrucciones y (opcionalmente) datos de ejemplo.
+ * Plantillas base que vienen con el sistema. Sirven para crear perfiles de bot
+ * (campos del lead, tono, instrucciones y, opcionalmente, datos de ejemplo).
  */
 class BusinessPresets
 {
@@ -92,29 +86,19 @@ class BusinessPresets
         ];
     }
 
-    public static function apply(string $key, bool $withSamples): void
+    /** Datos de una plantilla base en el formato que entiende TemplateManager. */
+    public static function data(string $key): ?array
     {
         $preset = self::all()[$key] ?? null;
         if (! $preset) {
-            return;
+            return null;
         }
 
-        DB::transaction(function () use ($preset, $withSamples) {
-            Setting::setMany($preset['settings']);
-
-            LeadField::query()->delete();
-            foreach ($preset['fields'] as $i => $f) {
-                LeadField::create($f + ['sort' => $i, 'active' => true]);
-            }
-
-            if ($withSamples) {
-                foreach ($preset['items'] as $i => $item) {
-                    CatalogItem::create($item + ['currency' => 'PEN', 'active' => true, 'sort' => $i, 'availability' => 'Disponible']);
-                }
-                foreach ($preset['knowledge'] as $i => $k) {
-                    KnowledgeEntry::create($k + ['active' => true, 'sort' => $i]);
-                }
-            }
-        });
+        return [
+            'settings' => $preset['settings'],
+            'fields' => $preset['fields'],
+            'items' => $preset['items'],
+            'knowledge' => $preset['knowledge'],
+        ];
     }
 }

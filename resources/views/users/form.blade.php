@@ -64,6 +64,24 @@
         <p class="text-xs text-slate-500 mt-2">Ejemplo de vendedor: Leads y Conversaciones. "Configuración" da acceso a las API keys: dalo solo a personas de confianza.</p>
     </div>
 
+    @php $selLines = old('lines', $userLines); @endphp
+    <div>
+        <label class="font-medium block mb-1">Líneas de WhatsApp que atiende</label>
+        <p class="text-xs text-slate-500 mb-2">Verá la bolsa de leads de estas líneas y podrá tomarlos. Los administradores ven todas las líneas igual.</p>
+        @if ($lines->isEmpty())
+            <p class="text-xs text-slate-500">Aún no hay líneas. Créalas en <a href="{{ route('lines.index') }}" class="text-emerald-700 underline">Líneas WhatsApp</a>.</p>
+        @else
+            <div class="grid md:grid-cols-2 gap-2">
+                @foreach ($lines as $line)
+                    <label class="flex items-center gap-2 border rounded-lg px-3 py-2 hover:bg-slate-50 cursor-pointer">
+                        <input type="checkbox" name="lines[]" value="{{ $line->id }}" @checked(in_array($line->id, array_map('intval', $selLines), true))>
+                        📱 {{ $line->name }} @if ($line->display_phone)<span class="text-xs text-slate-500">{{ $line->display_phone }}</span>@endif
+                    </label>
+                @endforeach
+            </div>
+        @endif
+    </div>
+
     <label class="flex items-center gap-2"><input type="checkbox" name="active" value="1" @checked(old('active', $user->active ?? true))> Usuario activo (si lo desactivas no podrá ingresar)</label>
 
     <div class="flex gap-2">

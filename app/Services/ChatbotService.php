@@ -2,18 +2,19 @@
 
 namespace App\Services;
 
-use App\Models\CatalogItem;
+use App\Models\AiUsage;
+use App\Models\BotProfile;
 use App\Models\Contact;
 use App\Models\Conversation;
 use App\Models\Lead;
-use App\Models\LeadField;
 use App\Models\Message;
 use App\Models\Setting;
+use App\Models\WhatsAppLine;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Motor del chatbot: toma la conversación, consulta a la IA, ejecuta las herramientas
- * (guardar lead, derivar a humano, buscar en catálogo) y devuelve la respuesta.
+ * Motor del chatbot: toma la conversación, usa el perfil de la línea, consulta a la IA,
+ * ejecuta las herramientas (guardar lead, derivar a humano, buscar en catálogo) y devuelve la respuesta.
  */
 class ChatbotService
 {
@@ -26,15 +27,18 @@ class ChatbotService
         private PromptBuilder $prompts,
     ) {}
 
-    /** Busca o crea contacto + conversación. */
-    public function conversationFor(string $phone, ?string $name = null, string $channel = 'whatsapp'): Conversation
+    /** Busca o crea el contacto y su conversación en esa línea. */
+    public function conversationFor(string $phone, ?string $name, WhatsAppLine $line, string $channel = 'whatsapp', ?int $assignTo = null): Conversation
     {
         $contact = Contact::firstOrCreate(['phone' => $phone], ['name' => $name, 'channel' => $channel]);
         if ($name && ! $contact->name) {
             $contact->update(['name' => $name]);
         }
 
-        return Conversation::firstOrCreate(['contact_id' => $contact->id], ['bot_active' => true]);
+        return Conversation::firstOrCreate(
+            ['contact_id' => $contact->id, 'whatsapp_line_id' => $line->id],
+            ['bot_active' => true, 'assigned_user_id' => $assignTo]
+        );
     }
 
     public function storeInbound(Conversation $conversation, string $text, ?string $waId = null): Message
@@ -49,32 +53,42 @@ class ChatbotService
         ]);
     }
 
-    public function storeOutbound(Conversation $conversation, string $text, string $sender = 'bot'): Message
+    public function storeOutbound(Conversation $conversation, string $text, string $sender = 'bot', ?int $userId = null): Message
     {
         $conversation->update(['last_message_at' => now()]);
 
         return $conversation->messages()->create([
             'direction' => 'out',
             'sender' => $sender,
+            'user_id' => $userId,
             'body' => $text,
         ]);
     }
 
     /**
-     * Genera y guarda la respuesta del bot. Devuelve null si el bot está desactivado
-     * en esa conversación (la está atendiendo un humano).
+     * Genera y guarda la respuesta del bot. Devuelve null si el bot está apagado
+     * (global, en la línea o en esta conversación porque la atiende un humano).
      */
     public function reply(Conversation $conversation): ?Message
     {
-        $conversation->refresh();
-        if (! $conversation->bot_active || Setting::get('bot_enabled', '1') !== '1') {
+        $conversation->refresh()->load('contact', 'line.profile');
+        $line = $conversation->line;
+
+        if (! $line || ! $line->bot_active || ! $conversation->bot_active || Setting::get('bot_enabled', '1') !== '1') {
             return null;
         }
 
-        $contact = $conversation->contact;
-        $lead = $this->openLead($contact);
+        $profile = $line->effectiveProfile();
+        $fallback = $profile?->fallback_message ?: 'Disculpa, tuve un problema técnico. Un asesor te responderá en breve.';
 
-        $messages = [['role' => 'system', 'content' => $this->prompts->build($contact, $lead)]];
+        if (! $profile) {
+            return $this->storeOutbound($conversation, $fallback, 'bot');
+        }
+
+        $contact = $conversation->contact;
+        $lead = $this->openLead($conversation);
+
+        $messages = [['role' => 'system', 'content' => $this->prompts->build($contact, $lead, $profile)]];
 
         $history = $conversation->messages()->reorder()->orderByDesc('id')->limit(self::HISTORY_LIMIT)->get()->reverse();
         foreach ($history as $m) {
@@ -84,14 +98,17 @@ class ChatbotService
             ];
         }
 
-        $tools = $this->toolDefinitions();
+        $tools = $this->toolDefinitions($profile);
         $text = null;
 
         try {
             for ($round = 0; $round < self::MAX_TOOL_ROUNDS; $round++) {
                 $answer = $this->ai->chat($messages, $tools);
-                $toolCalls = $answer['tool_calls'] ?? [];
+                if ($this->ai->lastUsage) {
+                    AiUsage::record($line->id, $this->ai->lastUsage);
+                }
 
+                $toolCalls = $answer['tool_calls'] ?? [];
                 if (! $toolCalls) {
                     $text = trim((string) ($answer['content'] ?? ''));
                     break;
@@ -106,7 +123,7 @@ class ChatbotService
                 foreach ($toolCalls as $call) {
                     $name = $call['function']['name'] ?? '';
                     $args = json_decode($call['function']['arguments'] ?? '{}', true) ?: [];
-                    $result = $this->runTool($name, $args, $conversation);
+                    $result = $this->runTool($name, $args, $conversation, $profile);
 
                     $messages[] = [
                         'role' => 'tool',
@@ -117,40 +134,36 @@ class ChatbotService
             }
         } catch (\Throwable $e) {
             Log::error('Chatbot IA: ' . $e->getMessage());
-            $text = Setting::get('bot_fallback_message', 'Disculpa, tuve un problema técnico. Un asesor te responderá en breve.');
-            $this->storeError($conversation, $e->getMessage());
+            $text = $fallback;
+            $this->appendNote($this->openLead($conversation), 'Error IA: ' . mb_substr($e->getMessage(), 0, 200));
         }
 
-        if (! $text) {
-            $text = Setting::get('bot_fallback_message', 'Disculpa, ¿podrías repetir tu consulta?');
-        }
-
-        return $this->storeOutbound($conversation, $text, 'bot');
+        return $this->storeOutbound($conversation, $text ?: $fallback, 'bot');
     }
 
     // ------------------------------------------------------------------ herramientas
 
-    private function toolDefinitions(): array
+    private function toolDefinitions(BotProfile $profile): array
     {
         $leadProps = [
             'nombre' => ['type' => 'string', 'description' => 'Nombre del cliente'],
-            'interes' => ['type' => 'string', 'description' => 'Producto o servicio que le interesa (breve)'],
-            'resumen' => ['type' => 'string', 'description' => 'Resumen de 1-2 líneas de lo que busca el cliente, para el equipo de ventas'],
+            'interes' => ['type' => 'string', 'description' => 'Producto, servicio o motivo de la consulta (breve)'],
+            'resumen' => ['type' => 'string', 'description' => 'Resumen de 1-2 líneas de lo que necesita el cliente, para el equipo'],
         ];
 
-        foreach (LeadField::where('active', true)->orderBy('sort')->get() as $f) {
+        foreach ($profile->activeFields()->get() as $f) {
             $leadProps[$f->key] = [
                 'type' => $f->type === 'number' ? 'number' : 'string',
                 'description' => $f->label . ($f->type === 'date' ? ' (formato AAAA-MM-DD)' : '') . ($f->ai_hint ? '. ' . $f->ai_hint : ''),
             ];
         }
 
-        return [
+        $tools = [
             [
                 'type' => 'function',
                 'function' => [
                     'name' => 'guardar_lead',
-                    'description' => 'Guarda o actualiza los datos del cliente potencial. Llamar cada vez que se obtenga un dato nuevo. Enviar solo los datos conocidos.',
+                    'description' => 'Guarda o actualiza los datos del cliente. Llamar cada vez que se obtenga un dato nuevo. Enviar solo los datos conocidos.',
                     'parameters' => ['type' => 'object', 'properties' => $leadProps],
                 ],
             ],
@@ -166,7 +179,10 @@ class ChatbotService
                     ],
                 ],
             ],
-            [
+        ];
+
+        if ($profile->catalog_mode !== 'none') {
+            $tools[] = [
                 'type' => 'function',
                 'function' => [
                     'name' => 'buscar_catalogo',
@@ -177,17 +193,19 @@ class ChatbotService
                         'required' => ['texto'],
                     ],
                 ],
-            ],
-        ];
+            ];
+        }
+
+        return $tools;
     }
 
-    private function runTool(string $name, array $args, Conversation $conversation): array
+    private function runTool(string $name, array $args, Conversation $conversation, BotProfile $profile): array
     {
         try {
             return match ($name) {
-                'guardar_lead' => $this->toolSaveLead($args, $conversation),
-                'derivar_a_humano' => $this->toolHandoff($args, $conversation),
-                'buscar_catalogo' => $this->toolSearchCatalog($args),
+                'guardar_lead' => $this->toolSaveLead($args, $conversation, $profile),
+                'derivar_a_humano' => $this->toolHandoff($args, $conversation, $profile),
+                'buscar_catalogo' => $this->toolSearchCatalog($args, $profile),
                 default => ['ok' => false, 'error' => "Herramienta desconocida: {$name}"],
             };
         } catch (\Throwable $e) {
@@ -196,12 +214,12 @@ class ChatbotService
         }
     }
 
-    private function toolSaveLead(array $args, Conversation $conversation): array
+    private function toolSaveLead(array $args, Conversation $conversation, BotProfile $profile): array
     {
         $contact = $conversation->contact;
-        $lead = $this->openLead($contact) ?? new Lead(['contact_id' => $contact->id, 'status' => 'nuevo']);
+        $lead = $this->openLead($conversation) ?? $this->newLead($conversation, $profile);
 
-        $fields = LeadField::where('active', true)->orderBy('sort')->get();
+        $fields = $profile->activeFields()->get();
         $data = (array) $lead->data;
         foreach ($fields as $f) {
             if (array_key_exists($f->key, $args) && $args[$f->key] !== '' && $args[$f->key] !== null) {
@@ -236,24 +254,25 @@ class ChatbotService
         return ['ok' => true, 'lead_id' => $lead->id, 'datos_faltantes' => $missing];
     }
 
-    private function toolHandoff(array $args, Conversation $conversation): array
+    private function toolHandoff(array $args, Conversation $conversation, BotProfile $profile): array
     {
         $conversation->update(['bot_active' => false]);
 
-        $contact = $conversation->contact;
-        $lead = $this->openLead($contact) ?? new Lead(['contact_id' => $contact->id, 'name' => $contact->name]);
+        $lead = $this->openLead($conversation) ?? $this->newLead($conversation, $profile);
+        if (! $lead->name && $conversation->contact->name) {
+            $lead->name = $conversation->contact->name;
+        }
         $lead->status = 'requiere_atencion';
-        $motivo = trim($args['motivo'] ?? 'Sin motivo');
-        $lead->notes = trim(($lead->notes ? $lead->notes . "\n" : '') . '[' . now()->format('d/m H:i') . "] Derivado por el bot: {$motivo}");
         $lead->save();
+        $this->appendNote($lead, 'Derivado por el bot: ' . trim($args['motivo'] ?? 'Sin motivo'));
 
         return ['ok' => true, 'mensaje' => 'Conversación derivada. Avisa al cliente que un asesor le escribirá pronto.'];
     }
 
-    private function toolSearchCatalog(array $args): array
+    private function toolSearchCatalog(array $args, BotProfile $profile): array
     {
         $q = trim($args['texto'] ?? '');
-        $items = CatalogItem::where('active', true)
+        $items = $profile->catalogQuery()
             ->where(function ($w) use ($q) {
                 foreach (preg_split('/\s+/', $q) as $word) {
                     if (mb_strlen($word) < 2) {
@@ -274,16 +293,37 @@ class ChatbotService
 
     // ------------------------------------------------------------------ utilidades
 
-    public function openLead(Contact $contact): ?Lead
+    /** Lead abierto de este cliente en esta línea. */
+    public function openLead(Conversation $conversation): ?Lead
     {
-        return $contact->leads()->whereIn('status', self::OPEN_STATUSES)->latest('id')->first();
+        return Lead::where('contact_id', $conversation->contact_id)
+            ->where('whatsapp_line_id', $conversation->whatsapp_line_id)
+            ->whereIn('status', self::OPEN_STATUSES)
+            ->latest('id')->first();
     }
 
-    private function storeError(Conversation $conversation, string $error): void
+    /**
+     * Lead nuevo. Si el cliente ya tiene un asesor en esta conversación, se le asigna a él;
+     * si no, entra a la bolsa de la línea.
+     */
+    private function newLead(Conversation $conversation, BotProfile $profile): Lead
     {
-        $lead = $this->openLead($conversation->contact);
-        if ($lead) {
-            $lead->update(['notes' => trim(($lead->notes ? $lead->notes . "\n" : '') . '[' . now()->format('d/m H:i') . '] Error IA: ' . mb_substr($error, 0, 200))]);
+        return new Lead([
+            'contact_id' => $conversation->contact_id,
+            'whatsapp_line_id' => $conversation->whatsapp_line_id,
+            'bot_profile_id' => $profile->id,
+            'assigned_user_id' => $conversation->assigned_user_id,
+            'taken_at' => $conversation->assigned_user_id ? now() : null,
+            'status' => 'nuevo',
+        ]);
+    }
+
+    private function appendNote(?Lead $lead, string $note): void
+    {
+        if (! $lead) {
+            return;
         }
+        $lead->notes = trim(($lead->notes ? $lead->notes . "\n" : '') . '[' . now()->format('d/m H:i') . "] {$note}");
+        $lead->save();
     }
 }
