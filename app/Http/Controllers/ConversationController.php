@@ -7,7 +7,9 @@ use App\Models\User;
 use App\Models\WhatsAppLine;
 use App\Services\ChatbotService;
 use App\Services\LeadAssignment;
+use App\Services\MediaProcessor;
 use App\Services\WhatsAppService;
+use App\Support\Media;
 use Illuminate\Http\Request;
 
 class ConversationController extends Controller
@@ -56,12 +58,24 @@ class ConversationController extends Controller
      * Un asesor responde desde el panel. El mensaje SIEMPRE sale por la línea del cliente
      * y queda registrado quién lo escribió. Si estaba en la bolsa, el asesor la toma.
      */
-    public function reply(Request $request, Conversation $conversation, ChatbotService $bot, WhatsAppService $wa, LeadAssignment $assignment)
+    public function reply(Request $request, Conversation $conversation, ChatbotService $bot, WhatsAppService $wa, LeadAssignment $assignment, MediaProcessor $media)
     {
         $user = $request->user();
         abort_unless($conversation->canBeSeenBy($user), 403);
 
-        $data = $request->validate(['body' => ['required', 'string', 'max:4096']]);
+        $data = $request->validate([
+            'body' => ['nullable', 'required_without:file', 'string', 'max:4096'],
+            'file' => ['nullable', 'file', 'mimes:' . Media::EXTENSIONS, 'max:' . Media::MAX_KB],
+        ], [
+            'body.required_without' => 'Escribe un mensaje o adjunta un archivo.',
+            'file.mimes' => 'Formato no permitido. Usa PDF, Word, Excel, PowerPoint, JPG, PNG, MP3, OGG, M4A o MP4.',
+            'file.max' => 'El archivo no puede pasar de 16 MB.',
+        ]);
+
+        $upload = $request->file('file');
+        if ($upload && Media::kind($upload->getMimeType()) === 'image' && $upload->getSize() > Media::MAX_IMAGE_BYTES) {
+            return back()->withInput()->with('error', 'WhatsApp no acepta imágenes de más de 5 MB.');
+        }
 
         if ($conversation->isInPool() && ! $user->isAdmin() && ! $assignment->takeConversation($conversation, $user)) {
             return back()->with('error', 'Otro asesor acaba de tomar esta conversación.');
@@ -74,15 +88,32 @@ class ConversationController extends Controller
             return back()->withInput()->with('error', 'Pasaron más de 24 h desde el último mensaje del cliente. WhatsApp solo permite enviar plantillas aprobadas.');
         }
 
-        $message = $bot->storeOutbound($conversation, $data['body'], 'agente', $user->id);
+        $body = trim((string) ($data['body'] ?? ''));
+        $outgoing = [];
+        if ($upload) {
+            $fileMessage = $media->fromUpload($conversation, $upload, 'out', 'agente', null, $user->id);
+            // Imagen, video y documento llevan el texto como pie de foto; el audio no admite texto
+            if ($body !== '' && in_array($fileMessage->type, ['image', 'video', 'document'], true)) {
+                $fileMessage->update(['body' => $body]);
+                $body = '';
+            }
+            $outgoing[] = $fileMessage;
+        }
+        if ($body !== '') {
+            $outgoing[] = $bot->storeOutbound($conversation, $body, 'agente', $user->id);
+        }
 
         if ($contact->channel === 'whatsapp') {
-            try {
-                $waId = $wa->sendText($conversation->line, $contact->phone, $data['body']);
-                $message->update(['wa_message_id' => $waId, 'status' => 'enviado']);
-            } catch (\Throwable $e) {
-                $message->update(['status' => 'error', 'error' => $e->getMessage()]);
-                return back()->with('error', $e->getMessage());
+            foreach ($outgoing as $message) {
+                try {
+                    $waId = $message->isMedia()
+                        ? $wa->sendMedia($conversation->line, $contact->phone, $message)
+                        : $wa->sendText($conversation->line, $contact->phone, $message->body);
+                    $message->update(['wa_message_id' => $waId, 'status' => 'enviado']);
+                } catch (\Throwable $e) {
+                    $message->update(['status' => 'error', 'error' => $e->getMessage()]);
+                    return back()->with('error', $e->getMessage());
+                }
             }
         }
 

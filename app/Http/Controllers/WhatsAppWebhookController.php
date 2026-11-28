@@ -47,8 +47,9 @@ class WhatsAppWebhookController extends Controller
             }
 
             $conversation = $bot->conversationFor($in['from'], $in['name'], $line);
-            $text = $in['text'] ?? '[El cliente envió un ' . $in['type'] . '. Por ahora solo puedes leer texto: pídele amablemente que escriba su consulta.]';
-            $message = $bot->storeInbound($conversation, $text, $in['wa_id']);
+            $media = $in['media'] ? $in['media'] + ['type' => $in['type']] : null;
+            $text = $in['text'] ?? ($media ? '' : '[El cliente envió un mensaje de tipo «' . $in['type'] . '» que no se puede leer. Pídele amablemente que escriba su consulta.]');
+            $message = $bot->storeInbound($conversation, $text, $in['wa_id'], $media);
 
             // Pequeña espera para agrupar mensajes seguidos del cliente
             ProcessIncomingMessage::dispatch($conversation->id, $message->id)

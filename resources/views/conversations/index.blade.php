@@ -48,7 +48,7 @@
                     @endif
                     @unless ($c->bot_active)<span class="text-xs bg-sky-100 text-sky-800 rounded-full px-2">bot pausado</span>@endunless
                 </div>
-                <div class="text-sm text-slate-500 truncate">{{ $last ? ($last->direction === 'out' ? '↩ ' : '') . $last->body : '' }}</div>
+                <div class="text-sm text-slate-500 truncate">{{ $last ? ($last->direction === 'out' ? '↩ ' : '') . $last->preview() : '' }}</div>
             </div>
             <div class="text-xs text-slate-400 whitespace-nowrap">{{ $c->last_message_at?->diffForHumans() }}</div>
         </a>

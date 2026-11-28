@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CatalogFile;
 use App\Models\CatalogItem;
 use Illuminate\Http\Request;
 
@@ -9,10 +10,13 @@ class CatalogItemController extends Controller
 {
     public function index(Request $request)
     {
-        $items = CatalogItem::when($request->q, fn ($q, $t) => $q->where('name', 'like', "%{$t}%")->orWhere('category', 'like', "%{$t}%"))
+        $items = CatalogItem::withCount('files')->when($request->q, fn ($q, $t) => $q->where('name', 'like', "%{$t}%")->orWhere('category', 'like', "%{$t}%"))
             ->orderBy('category')->orderBy('sort')->orderBy('name')->paginate(30)->withQueryString();
 
-        return view('catalog.index', compact('items'));
+        return view('catalog.index', [
+            'items' => $items,
+            'generalFiles' => CatalogFile::whereNull('catalog_item_id')->orderBy('sort')->orderBy('id')->get(),
+        ]);
     }
 
     public function create()
@@ -22,8 +26,8 @@ class CatalogItemController extends Controller
 
     public function store(Request $request)
     {
-        CatalogItem::create($this->validated($request));
-        return redirect()->route('catalog.index')->with('ok', 'Ítem creado.');
+        $item = CatalogItem::create($this->validated($request));
+        return redirect()->route('catalog.edit', $item)->with('ok', 'Ítem creado. Si quieres, adjúntale una ficha técnica, fotos o un itinerario abajo.');
     }
 
     public function edit(CatalogItem $item)

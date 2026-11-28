@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\Conversation;
 use App\Services\ChatbotService;
+use App\Services\MediaProcessor;
 use App\Services\WhatsAppService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -22,14 +23,14 @@ class ProcessIncomingMessage implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $tries = 1;
-    public int $timeout = 120;
+    public int $timeout = 240;
 
     public function __construct(
         public int $conversationId,
         public int $triggerMessageId,
     ) {}
 
-    public function handle(ChatbotService $bot, WhatsAppService $wa): void
+    public function handle(ChatbotService $bot, WhatsAppService $wa, MediaProcessor $media): void
     {
         $conversation = Conversation::with('contact', 'line')->find($this->conversationId);
         if (! $conversation || ! $conversation->line) {
@@ -41,17 +42,27 @@ class ProcessIncomingMessage implements ShouldQueue
             return; // llegó un mensaje más nuevo: ese job responderá
         }
 
+        // Descargar y entender (transcribir / describir) los archivos que envió el cliente
+        foreach ($conversation->messages()->where('direction', 'in')->whereNotNull('media_wa_id')->whereNull('media_path')->whereNull('media_error')->get() as $incoming) {
+            $media->processIncoming($incoming, $conversation->line);
+        }
+
         $reply = $bot->reply($conversation);
         if (! $reply) {
             return; // bot apagado (global, en la línea o en esta conversación)
         }
 
-        try {
-            $waId = $wa->sendText($conversation->line, $conversation->contact->phone, $reply->body);
-            $reply->update(['wa_message_id' => $waId, 'status' => 'enviado']);
-        } catch (\Throwable $e) {
-            Log::error('Envío WhatsApp: ' . $e->getMessage());
-            $reply->update(['status' => 'error', 'error' => mb_substr($e->getMessage(), 0, 1000)]);
+        // Texto y luego archivos, en orden
+        foreach ($bot->outgoingBatch($reply) as $out) {
+            try {
+                $waId = $out->isMedia()
+                    ? $wa->sendMedia($conversation->line, $conversation->contact->phone, $out)
+                    : $wa->sendText($conversation->line, $conversation->contact->phone, $out->body);
+                $out->update(['wa_message_id' => $waId, 'status' => 'enviado']);
+            } catch (\Throwable $e) {
+                Log::error('Envío WhatsApp: ' . $e->getMessage());
+                $out->update(['status' => 'error', 'error' => mb_substr($e->getMessage(), 0, 1000)]);
+            }
         }
     }
 }

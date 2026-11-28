@@ -12,7 +12,7 @@
 <div class="bg-white rounded-xl shadow-sm overflow-x-auto">
     <table class="w-full text-sm">
         <thead class="bg-slate-50 text-left text-xs uppercase text-slate-500">
-            <tr><th class="px-4 py-3">Nombre</th><th class="px-4 py-3">Categoría</th><th class="px-4 py-3">Precio</th><th class="px-4 py-3">Disponibilidad</th><th class="px-4 py-3">Estado</th><th></th></tr>
+            <tr><th class="px-4 py-3">Nombre</th><th class="px-4 py-3">Categoría</th><th class="px-4 py-3">Precio</th><th class="px-4 py-3">Disponibilidad</th><th class="px-4 py-3">Estado</th><th class="px-4 py-3">Archivos</th><th></th></tr>
         </thead>
         <tbody class="divide-y">
         @forelse ($items as $item)
@@ -25,6 +25,7 @@
                 </td>
                 <td class="px-4 py-3">{{ $item->availability ?: '—' }}</td>
                 <td class="px-4 py-3">{!! $item->active ? '<span class="text-emerald-700">Activo</span>' : '<span class="text-slate-400">Inactivo</span>' !!}</td>
+                <td class="px-4 py-3 text-xs text-slate-600">{{ $item->files_count ? '📎 ' . $item->files_count : '—' }}</td>
                 <td class="px-4 py-3 text-right whitespace-nowrap">
                     <a href="{{ route('catalog.edit', $item) }}" class="text-emerald-700 hover:underline">Editar</a>
                     <form method="POST" action="{{ route('catalog.destroy', $item) }}" class="inline" onsubmit="return confirm('¿Eliminar {{ addslashes($item->name) }}?')">
@@ -33,10 +34,19 @@
                 </td>
             </tr>
         @empty
-            <tr><td colspan="6" class="px-4 py-10 text-center text-slate-500">El catálogo está vacío.</td></tr>
+            <tr><td colspan="7" class="px-4 py-10 text-center text-slate-500">El catálogo está vacío.</td></tr>
         @endforelse
         </tbody>
     </table>
 </div>
 <div class="mt-4">{{ $items->links() }}</div>
+
+<div class="mt-8 max-w-4xl">
+    @include('catalog._files', [
+        'files' => $generalFiles,
+        'action' => route('catalog.files.general'),
+        'title' => '📁 Archivos generales de la empresa',
+        'hint' => 'Brochure, lista de precios, catálogo en PDF, términos y condiciones... Disponibles para el bot en todas las líneas.',
+    ])
+</div>
 @endsection

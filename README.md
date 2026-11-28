@@ -21,6 +21,17 @@ Panel para atender clientes por WhatsApp con IA, con varias líneas (números), 
 2. Todos los asesores de esa línea lo ven en **📥 Bolsa**; el primero que pulsa **Tomar** (o responde) se lo queda. La toma es atómica: si dos lo toman a la vez, gana uno.
 3. El admin ve todo, filtra por línea y asesor, reasigna o devuelve a la bolsa, y puede responder cualquier conversación. La respuesta siempre sale por el número al que escribió el cliente y queda registrado quién la escribió.
 
+## Multimedia (Fase 2)
+- **Notas de voz del cliente:** se descargan de WhatsApp y Gemini las transcribe; el bot responde a lo que dijo. La transcripción se ve en el chat.
+- **Fotos del cliente:** la IA las describe (qué máquina, lugar, documento o problema se ve) y el bot responde con ese contexto.
+- **Documentos y videos del cliente:** se guardan y se ven en el panel (la IA solo sabe que llegaron).
+- **El bot envía archivos:** en *Catálogo* cada ítem puede tener archivos (ficha técnica, fotos, itinerario) y hay *Archivos generales* (brochure, lista de precios). El bot los envía con la herramienta `enviar_archivo` cuando el cliente los pide (máx. 3 por respuesta; solo los de ítems que su perfil usa + los generales).
+- **El asesor envía archivos** desde la conversación (📎); el texto va como pie del archivo.
+- **Simulador:** el botón 📎 permite probar como cliente enviando una nota de voz (mp3/ogg), una foto o un documento.
+- Formatos: PDF, Word, Excel, PowerPoint, TXT, JPG, PNG, MP3, OGG, M4A, AAC, AMR, MP4, 3GP. Máximo 16 MB (imágenes 5 MB, límite de WhatsApp).
+- Los archivos se guardan en `storage/app/private/media` (no son públicos: solo los ve quien puede ver la conversación). **Inclúyelos en tus copias de seguridad.**
+- Con Gemini, el audio se envía a su API nativa (acepta el `audio/ogg` de WhatsApp tal cual); con otros proveedores se usa el formato `input_audio` de OpenAI.
+
 ## Instalación local (XAMPP)
 
 ```bash
@@ -32,7 +43,7 @@ php artisan serve
 php artisan queue:work      # en otra terminal: procesa los mensajes de WhatsApp
 ```
 
-### Actualizar una instalación existente a la Fase 1 (líneas y perfiles)
+### Actualizar una instalación existente (Fase 1 y Fase 2)
 ```bash
 git pull
 composer install
@@ -51,6 +62,7 @@ La migración convierte la configuración actual del bot en el perfil **"Princip
 ```bash
 php artisan test
 ```
+`tests/Feature/Fase2MultimediaTest.php` cubre notas de voz (descarga + transcripción), imágenes en el simulador, envío de archivos del catálogo por el bot, archivos desde el panel y permisos para ver archivos.
 `tests/Feature/Fase1LineasPerfilesTest.php` cubre: ruteo del webhook por línea, respuesta por la línea correcta, una conversación por cliente y línea, bolsa y toma de leads, visibilidad por asesor, pestañas por perfil, simulador, bot apagado por línea y plantillas. La IA y WhatsApp se simulan con `Http::fake`.
 
 ## Estructura
@@ -59,5 +71,7 @@ app/Services/ChatbotService.php   motor: perfil de la línea, IA, herramientas, 
 app/Services/PromptBuilder.php    instrucciones = empresa + perfil + catálogo + información
 app/Services/LeadAssignment.php   bolsa: tomar / asignar / devolver
 app/Services/TemplateManager.php  plantillas ↔ perfiles
+app/Services/MediaProcessor.php   descarga, transcripción/descripción y archivos salientes
+app/Support/Media.php             formatos y límites de WhatsApp
 app/Models/WhatsAppLine.php, BotProfile.php, ProfileField.php, AiUsage.php
 ```

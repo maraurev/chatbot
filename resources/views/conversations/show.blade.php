@@ -35,10 +35,19 @@
         </div>
         @include('conversations._messages', ['messages' => $conversation->messages])
 
-        <form method="POST" action="{{ route('conversations.reply', $conversation) }}" class="flex gap-2">
+        <form method="POST" action="{{ route('conversations.reply', $conversation) }}" enctype="multipart/form-data" class="space-y-2" x-data="{ fileName: '' }">
             @csrf
-            <textarea name="body" rows="2" required placeholder="Escribe una respuesta como asesor..." class="flex-1 border rounded-lg px-3 py-2 text-sm">{{ old('body') }}</textarea>
-            <button class="bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg px-4 text-sm">Enviar</button>
+            <div class="flex gap-2">
+                <textarea name="body" rows="2" placeholder="Escribe una respuesta como asesor..." class="flex-1 border rounded-lg px-3 py-2 text-sm">{{ old('body') }}</textarea>
+                <div class="flex flex-col gap-2">
+                    <label class="border rounded-lg px-3 py-2 text-sm cursor-pointer hover:bg-slate-50 text-center" title="Adjuntar archivo">
+                        📎
+                        <input type="file" name="file" class="hidden" accept=".{{ str_replace(',', ',.', \App\Support\Media::EXTENSIONS) }}" @change="fileName = $event.target.files[0]?.name || ''">
+                    </label>
+                    <button class="bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg px-4 py-2 text-sm">Enviar</button>
+                </div>
+            </div>
+            <div x-show="fileName" x-cloak class="text-xs text-slate-600">📎 <span x-text="fileName"></span> <span class="text-slate-400">(el texto irá como pie del archivo)</span></div>
         </form>
         <p class="text-xs text-slate-500">
             El mensaje sale por la línea <strong>{{ $conversation->line?->name }}</strong>, que es el número al que escribió el cliente.

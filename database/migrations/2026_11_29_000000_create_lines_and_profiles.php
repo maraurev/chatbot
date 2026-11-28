@@ -101,6 +101,11 @@ return new class extends Migration
 
     private function migrateExistingData(): void
     {
+        // Instalación nueva (sin usuarios ni configuración): no hay nada que convertir, lo crea el seeder
+        if (! DB::table('users')->exists() && ! DB::table('settings')->exists()) {
+            return;
+        }
+
         $setting = fn (string $key) => DB::table('settings')->where('key', $key)->value('value');
         $now = now();
 

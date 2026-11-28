@@ -3,12 +3,14 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BotProfileController;
 use App\Http\Controllers\BusinessTemplateController;
+use App\Http\Controllers\CatalogFileController;
 use App\Http\Controllers\CatalogItemController;
 use App\Http\Controllers\ConversationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\KnowledgeEntryController;
 use App\Http\Controllers\LeadController;
 use App\Http\Controllers\LineController;
+use App\Http\Controllers\MediaController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\SimulatorController;
@@ -35,6 +37,9 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::put('/mi-perfil', [ProfileController::class, 'update'])->name('profile.update');
     Route::put('/mi-perfil/password', [ProfileController::class, 'password'])->name('profile.password');
 
+    // Archivos de las conversaciones (privados: solo quien puede ver la conversación)
+    Route::get('/media/{message}', [MediaController::class, 'show'])->name('media.show');
+
     Route::middleware('module:leads')->group(function () {
         Route::get('/leads/exportar', [LeadController::class, 'export'])->name('leads.export');
         Route::resource('leads', LeadController::class)->only(['index', 'show', 'update', 'destroy']);
@@ -55,6 +60,13 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::middleware('module:catalog')->group(function () {
         Route::resource('catalogo', CatalogItemController::class)->except(['show'])
             ->parameters(['catalogo' => 'item'])->names('catalog');
+
+        // Archivos que el bot puede enviar (por ítem o generales)
+        Route::post('/catalogo/{item}/archivos', [CatalogFileController::class, 'store'])->name('catalog.files.store');
+        Route::post('/catalogo-archivos', [CatalogFileController::class, 'storeGeneral'])->name('catalog.files.general');
+        Route::get('/catalogo-archivos/{file}', [MediaController::class, 'catalogFile'])->name('catalog.files.show');
+        Route::put('/catalogo-archivos/{file}', [CatalogFileController::class, 'update'])->name('catalog.files.update');
+        Route::delete('/catalogo-archivos/{file}', [CatalogFileController::class, 'destroy'])->name('catalog.files.destroy');
     });
 
     Route::middleware('module:knowledge')->group(function () {

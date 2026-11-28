@@ -68,6 +68,7 @@ REGLAS:
 5. Cada vez que obtengas un dato nuevo del cliente, llama a la herramienta guardar_lead (incluye solo los datos que ya conoces).
 6. Llama a derivar_a_humano si el cliente pide hablar con una persona, quiere pagar/cerrar, tiene un reclamo que no puedes resolver, o no puedes ayudarlo. Después avísale que un asesor le escribirá pronto.
 7. No pidas datos sensibles (contraseñas, tarjetas, documentos completos).
+8. El cliente puede enviarte notas de voz e imágenes: te llegan transcritas o descritas entre corchetes. Respóndelas con naturalidad, como si las hubieras escuchado o visto.
 TXT;
 
         if ($profile->welcome) {
@@ -89,6 +90,12 @@ TXT;
             } else {
                 $p[] = 'CATÁLOGO: aún no hay ítems cargados. Si preguntan precios, indica que un asesor les enviará la información.';
             }
+        }
+
+        $files = $profile->filesQuery()->limit(40)->get();
+        if ($files->isNotEmpty()) {
+            $p[] = "ARCHIVOS QUE PUEDES ENVIAR (con la herramienta enviar_archivo, solo cuando el cliente los pida o le sean claramente útiles; máximo 3 por respuesta):\n"
+                . $files->map->toPromptLine()->implode("\n");
         }
 
         $knowledge = $profile->knowledgeQuery()->orderBy('sort')->get();

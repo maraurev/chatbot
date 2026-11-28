@@ -73,6 +73,19 @@ class BotProfile extends Model
         };
     }
 
+    /**
+     * Archivos que el bot de este perfil puede enviar: los generales de la empresa
+     * y los de los ítems del catálogo que el perfil usa.
+     */
+    public function filesQuery()
+    {
+        $itemIds = $this->catalogQuery()->pluck('id');
+
+        return CatalogFile::query()->with('item')->where('active', true)
+            ->where(fn ($q) => $q->whereNull('catalog_item_id')->orWhereIn('catalog_item_id', $itemIds))
+            ->orderBy('sort')->orderBy('id');
+    }
+
     /** Perfil por defecto si una línea no tiene uno asignado. */
     public static function fallback(): ?self
     {

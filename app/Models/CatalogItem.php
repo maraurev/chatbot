@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class CatalogItem extends Model
 {
@@ -16,6 +17,11 @@ class CatalogItem extends Model
         'active' => 'boolean',
         'price' => 'decimal:2',
     ];
+
+    public function files(): HasMany
+    {
+        return $this->hasMany(CatalogFile::class)->orderBy('sort')->orderBy('id');
+    }
 
     /** Texto compacto que se entrega a la IA. */
     public function toPromptLine(): string

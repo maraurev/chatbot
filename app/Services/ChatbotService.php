@@ -22,9 +22,13 @@ class ChatbotService
     private const MAX_TOOL_ROUNDS = 5;
     private const OPEN_STATUSES = ['nuevo', 'en_proceso', 'requiere_atencion'];
 
+    /** Archivos que el bot pidió enviar en la respuesta actual (IDs de catalog_files). */
+    private array $pendingFiles = [];
+
     public function __construct(
         private AiClient $ai,
         private PromptBuilder $prompts,
+        private MediaProcessor $media,
     ) {}
 
     /** Busca o crea el contacto y su conversación en esa línea. */
@@ -41,16 +45,33 @@ class ChatbotService
         );
     }
 
-    public function storeInbound(Conversation $conversation, string $text, ?string $waId = null): Message
+    /**
+     * @param  array|null  $media  ['type' => image|audio|video|document|sticker, 'id' => media id de WhatsApp, 'mime' => ..., 'filename' => ...]
+     */
+    public function storeInbound(Conversation $conversation, ?string $text, ?string $waId = null, ?array $media = null): Message
     {
         $conversation->update(['last_message_at' => now(), 'last_inbound_at' => now()]);
 
         return $conversation->messages()->create([
             'direction' => 'in',
             'sender' => 'cliente',
-            'body' => $text,
+            'type' => $media['type'] ?? 'text',
+            'body' => (string) $text,
+            'media_wa_id' => $media['id'] ?? null,
+            'media_mime' => $media['mime'] ?? null,
+            'media_name' => $media['filename'] ?? null,
             'wa_message_id' => $waId,
         ]);
+    }
+
+    /** Mensajes del bot de esta respuesta (texto + archivos), en orden, para enviarlos. */
+    public function outgoingBatch(Message $first)
+    {
+        return Message::where('conversation_id', $first->conversation_id)
+            ->where('id', '>=', $first->id)
+            ->where('direction', 'out')->where('sender', 'bot')
+            ->whereNull('status')
+            ->orderBy('id')->get();
     }
 
     public function storeOutbound(Conversation $conversation, string $text, string $sender = 'bot', ?int $userId = null): Message
@@ -94,10 +115,11 @@ class ChatbotService
         foreach ($history as $m) {
             $messages[] = [
                 'role' => $m->direction === 'in' ? 'user' : 'assistant',
-                'content' => $m->body,
+                'content' => $m->forAi(),
             ];
         }
 
+        $this->pendingFiles = [];
         $tools = $this->toolDefinitions($profile);
         $text = null;
 
@@ -138,7 +160,21 @@ class ChatbotService
             $this->appendNote($this->openLead($conversation), 'Error IA: ' . mb_substr($e->getMessage(), 0, 200));
         }
 
-        return $this->storeOutbound($conversation, $text ?: $fallback, 'bot');
+        // Texto primero y luego los archivos que pidió enviar
+        $first = null;
+        if ($text || ! $this->pendingFiles) {
+            $first = $this->storeOutbound($conversation, $text ?: $fallback, 'bot');
+        }
+        foreach ($profile->filesQuery()->whereIn('id', $this->pendingFiles)->get() as $file) {
+            try {
+                $msg = $this->media->outboundFromCatalog($conversation, $file);
+                $first ??= $msg;
+            } catch (\Throwable $e) {
+                Log::error('No se pudo preparar el archivo ' . $file->id . ': ' . $e->getMessage());
+            }
+        }
+
+        return $first ?? $this->storeOutbound($conversation, $fallback, 'bot');
     }
 
     // ------------------------------------------------------------------ herramientas
@@ -181,6 +217,21 @@ class ChatbotService
             ],
         ];
 
+        if ($profile->filesQuery()->exists()) {
+            $tools[] = [
+                'type' => 'function',
+                'function' => [
+                    'name' => 'enviar_archivo',
+                    'description' => 'Envía al cliente un archivo de la lista ARCHIVOS QUE PUEDES ENVIAR (ficha técnica, itinerario, brochure...). Se envía después de tu mensaje.',
+                    'parameters' => [
+                        'type' => 'object',
+                        'properties' => ['archivo_id' => ['type' => 'integer', 'description' => 'Número del archivo de la lista']],
+                        'required' => ['archivo_id'],
+                    ],
+                ],
+            ];
+        }
+
         if ($profile->catalog_mode !== 'none') {
             $tools[] = [
                 'type' => 'function',
@@ -206,6 +257,7 @@ class ChatbotService
                 'guardar_lead' => $this->toolSaveLead($args, $conversation, $profile),
                 'derivar_a_humano' => $this->toolHandoff($args, $conversation, $profile),
                 'buscar_catalogo' => $this->toolSearchCatalog($args, $profile),
+                'enviar_archivo' => $this->toolSendFile($args, $profile),
                 default => ['ok' => false, 'error' => "Herramienta desconocida: {$name}"],
             };
         } catch (\Throwable $e) {
@@ -267,6 +319,23 @@ class ChatbotService
         $this->appendNote($lead, 'Derivado por el bot: ' . trim($args['motivo'] ?? 'Sin motivo'));
 
         return ['ok' => true, 'mensaje' => 'Conversación derivada. Avisa al cliente que un asesor le escribirá pronto.'];
+    }
+
+    private function toolSendFile(array $args, BotProfile $profile): array
+    {
+        $id = (int) ($args['archivo_id'] ?? 0);
+        $file = $profile->filesQuery()->whereKey($id)->first();
+        if (! $file) {
+            return ['ok' => false, 'error' => 'Ese archivo no existe o no está disponible en esta línea.'];
+        }
+        if (count($this->pendingFiles) >= 3) {
+            return ['ok' => false, 'error' => 'Máximo 3 archivos por respuesta.'];
+        }
+
+        $this->pendingFiles[] = $file->id;
+        $this->pendingFiles = array_values(array_unique($this->pendingFiles));
+
+        return ['ok' => true, 'mensaje' => "Se enviará «{$file->title}» después de tu mensaje. Menciónalo brevemente en tu respuesta."];
     }
 
     private function toolSearchCatalog(array $args, BotProfile $profile): array

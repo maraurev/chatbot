@@ -73,4 +73,17 @@
         <a href="{{ route('catalog.index') }}" class="border rounded-lg px-4 py-2">Cancelar</a>
     </div>
 </form>
+
+@if ($item->exists)
+    <div class="max-w-3xl mt-6">
+        @include('catalog._files', [
+            'files' => $item->files,
+            'action' => route('catalog.files.store', $item),
+            'title' => '📎 Archivos de este ítem',
+            'hint' => 'Fichas técnicas, fotos, itinerarios o cotizaciones modelo. El bot los envía por WhatsApp cuando el cliente los pide.',
+        ])
+    </div>
+@else
+    <p class="max-w-3xl mt-4 text-xs text-slate-500">Después de guardar podrás adjuntar fichas técnicas, fotos o itinerarios a este ítem.</p>
+@endif
 @endsection

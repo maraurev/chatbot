@@ -5,8 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\Contact;
 use App\Models\Conversation;
 use App\Models\Lead;
+use App\Models\Message;
 use App\Models\WhatsAppLine;
 use App\Services\ChatbotService;
+use App\Services\MediaProcessor;
+use App\Support\Media;
 use Illuminate\Http\Request;
 
 /**
@@ -41,13 +44,14 @@ class SimulatorController extends Controller
     {
         $line = $this->currentLine($request);
         if (! $line) {
-            return view('simulator.index', ['line' => null, 'lines' => collect(), 'conversation' => null, 'lead' => null]);
+            return view('simulator.index', ['line' => null, 'lines' => collect(), 'conversation' => null, 'lead' => null, 'history' => collect()]);
         }
 
         $conversation = $bot->conversationFor($this->phone($request), 'Cliente de prueba', $line, 'simulador', $request->user()->id);
         $conversation->load('messages');
 
         return view('simulator.index', [
+            'history' => $conversation->messages->map(fn ($m) => $this->messagePayload($m))->values(),
             'line' => $line,
             'lines' => $this->linesFor($request),
             'conversation' => $conversation,
@@ -55,21 +59,38 @@ class SimulatorController extends Controller
         ]);
     }
 
-    public function send(Request $request, ChatbotService $bot)
+    public function send(Request $request, ChatbotService $bot, MediaProcessor $media)
     {
-        $data = $request->validate(['message' => ['required', 'string', 'max:2000']]);
+        $data = $request->validate([
+            'message' => ['nullable', 'required_without:file', 'string', 'max:2000'],
+            'file' => ['nullable', 'file', 'mimes:' . Media::EXTENSIONS, 'max:' . Media::MAX_KB],
+        ]);
 
         $line = $this->currentLine($request);
         abort_unless($line, 422);
 
         $conversation = $bot->conversationFor($this->phone($request), 'Cliente de prueba', $line, 'simulador', $request->user()->id);
-        $bot->storeInbound($conversation, $data['message']);
+
+        $incoming = null;
+        if ($request->hasFile('file')) {
+            // El cliente de prueba "envía" una nota de voz, imagen o documento
+            $incoming = $media->fromUpload($conversation, $request->file('file'), 'in', 'cliente', $data['message'] ?? null);
+            $media->understand($incoming, $line->id);
+            $incoming->refresh();
+        } else {
+            $bot->storeInbound($conversation, $data['message']);
+        }
+
         $reply = $bot->reply($conversation);
+        $batch = $reply ? $bot->outgoingBatch($reply) : collect();
+        $batch->each->update(['status' => 'simulado']);
 
         $lead = $bot->openLead($conversation);
 
         return response()->json([
-            'reply' => $reply?->body,
+            'reply' => $batch->first(fn ($m) => ! $m->isMedia())?->body,
+            'replies' => $batch->map(fn ($m) => $this->messagePayload($m))->values(),
+            'incoming' => $incoming ? $this->messagePayload($incoming) : null,
             'bot_active' => $conversation->fresh()->bot_active,
             'lead' => $lead ? [
                 'id' => $lead->id,
@@ -80,6 +101,20 @@ class SimulatorController extends Controller
                 'summary' => $lead->summary,
             ] : null,
         ]);
+    }
+
+    /** Formato que entiende la vista del simulador. */
+    private function messagePayload(Message $m): array
+    {
+        return [
+            'dir' => $m->direction,
+            'type' => $m->type,
+            'body' => $m->body,
+            'url' => $m->url(),
+            'name' => $m->media_name,
+            'transcript' => $m->transcript,
+            'error' => $m->media_error,
+        ];
     }
 
     public function reset(Request $request)
