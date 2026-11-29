@@ -9,6 +9,7 @@ use App\Http\Controllers\ConversationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\KnowledgeEntryController;
 use App\Http\Controllers\LeadController;
+use App\Http\Controllers\LegalController;
 use App\Http\Controllers\LineController;
 use App\Http\Controllers\MediaController;
 use App\Http\Controllers\ProfileController;
@@ -21,6 +22,9 @@ use Illuminate\Support\Facades\Route;
 // Webhook de WhatsApp (público, lo llama Meta). Una sola URL para todas las líneas.
 Route::get('/webhook/whatsapp', [WhatsAppWebhookController::class, 'verify']);
 Route::post('/webhook/whatsapp', [WhatsAppWebhookController::class, 'receive']);
+
+// Páginas públicas que pide Meta para publicar la app
+Route::get('/privacidad', [LegalController::class, 'privacy'])->name('privacy');
 
 // Login
 Route::middleware('guest')->group(function () {
