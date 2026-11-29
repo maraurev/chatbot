@@ -1,118 +1,109 @@
 @extends('layouts.app')
-@section('title', 'Lead #' . $lead->id)
+@section('title', $lead->name ?: 'Lead #' . $lead->id)
 @section('actions')
-    <a href="{{ route('leads.index', ['perfil' => $lead->bot_profile_id ?? 'todos']) }}" class="text-sm text-slate-600 hover:underline">← Volver</a>
+    <a href="{{ route('leads.index', ['perfil' => $lead->bot_profile_id ?? 'todos']) }}" class="btn-quiet btn-sm"><x-icon name="back" class="w-4 h-4"/><span class="hidden sm:inline">Leads</span></a>
 @endsection
 @section('content')
 @php $me = auth()->user(); @endphp
 
-{{-- Asignación --}}
-<div class="bg-white rounded-xl shadow-sm p-4 mb-6 text-sm flex flex-wrap items-center gap-4">
-    <div><span class="text-slate-500">Línea:</span> <strong>{{ $lead->line?->label() ?? '—' }}</strong></div>
-    <div><span class="text-slate-500">Perfil:</span> {{ $lead->profile?->name ?? '—' }}</div>
-    <div>
-        <span class="text-slate-500">Asesor:</span>
-        @if ($lead->assignee)
-            <strong>{{ $lead->assignee->name }}</strong>
-            @if ($lead->taken_at)<span class="text-xs text-slate-400">desde {{ $lead->taken_at->format('d/m H:i') }}</span>@endif
-        @else
-            <span class="text-blue-700 font-medium">📥 En la bolsa (sin asesor)</span>
-        @endif
+<section id="lead-head" data-live="8000" class="panel panel-pad mb-6 {{ $lead->isInPool() ? 'is-pool' : '' }}">
+    <div class="flex flex-wrap items-start gap-4">
+        <div class="flex-1 min-w-[220px]">
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="chip {{ $lead->statusColor() }}">{{ $lead->statusLabel() }}</span>
+                @if ($lead->isInPool())
+                    <span class="chip-pool">En la bolsa</span>
+                @else
+                    <span class="chip-quiet">{{ $lead->assignee?->name }}</span>
+                @endif
+                <span class="chip-quiet">{{ $lead->line?->name ?? 'Sin línea' }}</span>
+                @if ($lead->profile)<span class="chip-quiet">{{ $lead->profile->name }}</span>@endif
+            </div>
+            <div class="mt-3 text-sm text-muted flex flex-wrap gap-x-4 gap-y-1">
+                <span>{{ $lead->contact?->phone }}</span>
+                <span>Creado {{ $lead->created_at->format('d/m/Y H:i') }}</span>
+                @if ($lead->taken_at)<span>Tomado {{ $lead->taken_at->diffForHumans() }}</span>@endif
+            </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            @if ($lead->contact?->channel === 'whatsapp')
+                <a target="_blank" rel="noopener" href="https://wa.me/{{ preg_replace('/\D/', '', $lead->contact->phone) }}" class="btn-quiet btn-sm">Abrir en WhatsApp</a>
+            @endif
+            @if ($lead->isInPool())
+                <form method="POST" action="{{ route('leads.take', $lead) }}">@csrf<button class="btn-pool">Tomar este lead</button></form>
+            @endif
+            @if ($me->isAdmin())
+                <form method="POST" action="{{ route('leads.assign', $lead) }}" class="flex gap-2">
+                    @csrf
+                    <select name="user_id" class="px-3 py-1.5 text-sm" aria-label="Asignar a">
+                        <option value="">Devolver a la bolsa</option>
+                        @foreach ($sellers as $s)<option value="{{ $s->id }}" @selected((int) $lead->assigned_user_id === $s->id)>{{ $s->name }}</option>@endforeach
+                    </select>
+                    <button class="btn-quiet btn-sm">Asignar</button>
+                </form>
+            @endif
+        </div>
     </div>
-    <div class="ml-auto flex items-center gap-2">
-        @if ($lead->isInPool())
-            <form method="POST" action="{{ route('leads.take', $lead) }}">
-                @csrf
-                <button class="bg-blue-600 hover:bg-blue-700 text-white rounded-lg px-4 py-2">📥 Tomar este lead</button>
-            </form>
-        @endif
-        @if ($me->isAdmin())
-            <form method="POST" action="{{ route('leads.assign', $lead) }}" class="flex gap-2">
-                @csrf
-                <select name="user_id" class="border rounded-lg px-2 py-2">
-                    <option value="">📥 Devolver a la bolsa</option>
-                    @foreach ($sellers as $s)
-                        <option value="{{ $s->id }}" @selected((int) $lead->assigned_user_id === $s->id)>{{ $s->name }}</option>
-                    @endforeach
-                </select>
-                <button class="border rounded-lg px-3 py-2 hover:bg-slate-50">Asignar</button>
-            </form>
-        @endif
-    </div>
-</div>
+    @if ($lead->summary)
+        <p class="mt-4 text-[15px] leading-relaxed max-w-3xl">{{ $lead->summary }}</p>
+    @endif
+</section>
 
 <div class="grid lg:grid-cols-5 gap-6">
-    <form method="POST" action="{{ route('leads.update', $lead) }}" class="lg:col-span-2 bg-white rounded-xl shadow-sm p-5 space-y-4 text-sm h-fit">
+    <form method="POST" action="{{ route('leads.update', $lead) }}" class="lg:col-span-2 panel panel-pad space-y-4 h-fit">
         @csrf @method('PUT')
+        <h2 class="font-bold">Datos del cliente</h2>
         @unless ($canManage)
-            <div class="rounded-lg bg-blue-50 text-blue-800 px-3 py-2 text-xs">Toma este lead para poder editarlo.</div>
+            <p class="alert-warn !py-2 text-sm">Toma este lead para poder editarlo.</p>
         @endunless
-        <fieldset @disabled(! $canManage) class="space-y-4">
-            <div class="flex items-center justify-between">
-                <div>
-                    <div class="text-xs text-slate-500">Teléfono</div>
-                    <div class="font-medium">{{ $lead->contact?->phone }}</div>
-                </div>
-                @if ($lead->contact?->channel === 'whatsapp')
-                    <a target="_blank" href="https://wa.me/{{ preg_replace('/\D/', '', $lead->contact->phone) }}" class="text-xs bg-emerald-600 text-white rounded-lg px-3 py-1.5">Abrir en WhatsApp</a>
-                @endif
-            </div>
+        <fieldset @disabled(! $canManage) class="space-y-4 disabled:opacity-60">
             <div>
-                <label class="block text-xs text-slate-500 mb-1">Estado</label>
-                <select name="status" class="w-full border rounded-lg px-3 py-2">
-                    @foreach (\App\Models\Lead::STATUSES as $k => $label)
-                        <option value="{{ $k }}" @selected($lead->status === $k)>{{ $label }}</option>
-                    @endforeach
+                <label class="label" for="status">Estado</label>
+                <select id="status" name="status" class="w-full px-3 py-2">
+                    @foreach (\App\Models\Lead::STATUSES as $k => $label)<option value="{{ $k }}" @selected($lead->status === $k)>{{ $label }}</option>@endforeach
                 </select>
             </div>
-            <div>
-                <label class="block text-xs text-slate-500 mb-1">Nombre</label>
-                <input name="name" value="{{ old('name', $lead->name) }}" class="w-full border rounded-lg px-3 py-2">
+            <div class="grid sm:grid-cols-2 gap-4">
+                <div><label class="label" for="name">Nombre</label><input id="name" name="name" value="{{ old('name', $lead->name) }}" class="w-full px-3 py-2"></div>
+                <div><label class="label" for="interest">Interés o motivo</label><input id="interest" name="interest" value="{{ old('interest', $lead->interest) }}" class="w-full px-3 py-2"></div>
             </div>
-            <div>
-                <label class="block text-xs text-slate-500 mb-1">Interés / motivo</label>
-                <input name="interest" value="{{ old('interest', $lead->interest) }}" class="w-full border rounded-lg px-3 py-2">
-            </div>
-            @foreach ($fields as $f)
-                <div>
-                    <label class="block text-xs text-slate-500 mb-1">{{ $f->label }} @unless($f->active)<span class="text-slate-400">(campo inactivo)</span>@endunless</label>
-                    <input name="data[{{ $f->key }}]" value="{{ $lead->data[$f->key] ?? '' }}"
-                           type="{{ $f->type === 'date' ? 'date' : ($f->type === 'number' ? 'number' : 'text') }}" class="w-full border rounded-lg px-3 py-2">
+            @if ($fields->isNotEmpty() || collect($lead->data)->isNotEmpty())
+                <div class="grid sm:grid-cols-2 gap-4">
+                    @foreach ($fields as $f)
+                        <div>
+                            <label class="label" for="f-{{ $f->key }}">{{ $f->label }} @unless($f->active)<span class="text-muted font-normal">(inactivo)</span>@endunless</label>
+                            <input id="f-{{ $f->key }}" name="data[{{ $f->key }}]" value="{{ $lead->data[$f->key] ?? '' }}"
+                                   type="{{ $f->type === 'date' ? 'date' : ($f->type === 'number' ? 'number' : 'text') }}" class="w-full px-3 py-2">
+                        </div>
+                    @endforeach
+                    @foreach (collect($lead->data)->except($fields->pluck('key')) as $k => $v)
+                        <div><label class="label">{{ $k }}</label><input name="data[{{ $k }}]" value="{{ $v }}" class="w-full px-3 py-2"></div>
+                    @endforeach
                 </div>
-            @endforeach
-            @foreach (collect($lead->data)->except($fields->pluck('key')) as $k => $v)
-                <div>
-                    <label class="block text-xs text-slate-500 mb-1">{{ $k }}</label>
-                    <input name="data[{{ $k }}]" value="{{ $v }}" class="w-full border rounded-lg px-3 py-2">
-                </div>
-            @endforeach
-            <div>
-                <label class="block text-xs text-slate-500 mb-1">Resumen (generado por la IA)</label>
-                <textarea name="summary" rows="3" class="w-full border rounded-lg px-3 py-2">{{ $lead->summary }}</textarea>
+            @endif
+            <div><label class="label" for="summary">Resumen</label><textarea id="summary" name="summary" rows="3" class="w-full px-3 py-2">{{ $lead->summary }}</textarea><p class="hint">Lo escribe la IA; puedes corregirlo.</p></div>
+            <div><label class="label" for="notes">Notas internas</label><textarea id="notes" name="notes" rows="4" class="w-full px-3 py-2">{{ $lead->notes }}</textarea><p class="hint">Solo las ve tu equipo.</p></div>
+            <div class="flex items-center gap-3">
+                <button class="btn-primary">Guardar cambios</button>
+                <span class="text-xs text-muted">Actualizado {{ $lead->updated_at->diffForHumans() }}</span>
             </div>
-            <div>
-                <label class="block text-xs text-slate-500 mb-1">Notas internas</label>
-                <textarea name="notes" rows="4" class="w-full border rounded-lg px-3 py-2">{{ $lead->notes }}</textarea>
-            </div>
-            <button class="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-lg px-4 py-2">Guardar</button>
         </fieldset>
-        <div class="text-xs text-slate-400">Creado {{ $lead->created_at->format('d/m/Y H:i') }} · Actualizado {{ $lead->updated_at->diffForHumans() }}</div>
     </form>
 
-    <div class="lg:col-span-3 space-y-4">
-        <div class="bg-white rounded-xl shadow-sm p-5">
-            <div class="flex items-center justify-between mb-3">
-                <h2 class="font-semibold">Conversación</h2>
+    <div class="lg:col-span-3 space-y-3">
+        <div class="panel overflow-hidden">
+            <div class="px-4 sm:px-5 py-3 flex items-center border-b border-line">
+                <h2 class="font-bold flex-1">Conversación</h2>
                 @if ($conversation && $me->canAccess('conversations'))
-                    <a href="{{ route('conversations.show', $conversation) }}" class="text-sm text-emerald-700 hover:underline">Responder →</a>
+                    <a href="{{ route('conversations.show', $conversation) }}" class="btn-primary btn-sm">Responder</a>
                 @endif
             </div>
-            @include('conversations._messages', ['messages' => $conversation?->messages ?? collect()])
+            @include('conversations._messages', ['messages' => $conversation?->messages ?? collect(), 'liveId' => 'lead-chat', 'height' => 'h-[55vh]'])
         </div>
         @if ($me->isAdmin())
-            <form method="POST" action="{{ route('leads.destroy', $lead) }}" onsubmit="return confirm('¿Eliminar este lead?')" class="text-right">
+            <form method="POST" action="{{ route('leads.destroy', $lead) }}" onsubmit="return confirm('¿Eliminar este lead? No se puede deshacer.')" class="text-right">
                 @csrf @method('DELETE')
-                <button class="text-sm text-red-600 hover:underline">Eliminar lead</button>
+                <button class="btn-danger-link">Eliminar lead</button>
             </form>
         @endif
     </div>

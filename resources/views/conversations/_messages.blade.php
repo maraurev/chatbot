@@ -1,21 +1,28 @@
-<div class="space-y-2 max-h-[60vh] overflow-y-auto bg-[#efeae2] rounded-lg p-3" x-init="$el.scrollTop = $el.scrollHeight">
+{{-- Hilo de mensajes. Parámetros opcionales: $liveId (id de la región en vivo), $height --}}
+@php $liveId = $liveId ?? 'chat-messages'; $height = $height ?? 'h-[60vh]'; @endphp
+<div id="{{ $liveId }}" data-live="3000" data-live-keyed
+     class="{{ $height }} overflow-y-auto scroll-thin bg-chat px-3 sm:px-5 py-4 space-y-1.5" x-init="$el.scrollTop = $el.scrollHeight">
     @forelse ($messages as $m)
-        <div class="flex {{ $m->direction === 'in' ? 'justify-start' : 'justify-end' }}">
-            <div class="max-w-[80%] rounded-lg px-3 py-2 text-sm shadow-sm {{ $m->direction === 'in' ? 'bg-white' : ($m->sender === 'agente' ? 'bg-sky-100' : 'bg-[#d9fdd3]') }}">
+        @php
+            $out = $m->direction === 'out';
+            $bubble = ! $out ? 'bg-chat-in rounded-tl-sm' : ($m->sender === 'agente' ? 'bg-chat-agent rounded-tr-sm' : 'bg-chat-out rounded-tr-sm');
+        @endphp
+        <div data-key="m{{ $m->id }}" class="flex {{ $out ? 'justify-end' : 'justify-start' }}">
+            <div class="max-w-[85%] sm:max-w-[75%] rounded-2xl px-3.5 py-2 text-[15px] leading-snug shadow-sm {{ $bubble }}">
                 @if ($m->isMedia())
                     @include('conversations._media', ['m' => $m])
                 @endif
                 @if (trim((string) $m->body) !== '')
-                    <div class="whitespace-pre-line">{{ $m->body }}</div>
+                    <div class="whitespace-pre-line break-words">{{ $m->body }}</div>
                 @endif
-                <div class="text-[10px] text-slate-500 mt-1 text-right">
-                    {{ $m->sender === 'agente' ? '👤 ' . ($m->user?->name ?? 'Asesor') : ($m->sender === 'bot' ? '🤖 Bot' : '') }}
-                    {{ $m->created_at->format('d/m H:i') }}
-                    @if ($m->status === 'error')<span class="text-red-600" title="{{ $m->error }}">⚠ no enviado</span>@endif
+                <div class="text-[11px] text-muted mt-1 flex justify-end gap-1.5">
+                    @if ($m->sender === 'agente')<span>{{ $m->user?->name ?? 'Asesor' }}</span>@elseif ($m->sender === 'bot')<span>Bot</span>@endif
+                    <span class="tabular-nums">{{ $m->created_at->format('d/m H:i') }}</span>
+                    @if ($m->status === 'error')<span class="text-danger font-semibold" title="{{ $m->error }}">no enviado</span>@endif
                 </div>
             </div>
         </div>
     @empty
-        <div class="text-center text-sm text-slate-500 py-6">Sin mensajes.</div>
+        <div class="h-full grid place-items-center text-sm text-muted">Aún no hay mensajes.</div>
     @endforelse
 </div>

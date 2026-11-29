@@ -29,6 +29,11 @@ class DashboardController extends Controller
         $porEstado = $leads()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
         $recientes = $leads()->with('contact', 'line', 'assignee')->latest()->limit(8)->get();
 
+        // Clientes esperando en la bolsa (los más antiguos primero)
+        $pool = $leads()->with('contact', 'line')->whereNull('assigned_user_id')
+            ->whereIn('status', ['nuevo', 'en_proceso', 'requiere_atencion'])
+            ->oldest()->limit(6)->get();
+
         $usage = $user->isAdmin()
             ? AiUsage::where('date', '>=', now()->startOfMonth()->toDateString())
                 ->selectRaw('coalesce(sum(total_tokens),0) as tokens, coalesce(sum(requests),0) as requests')->first()
@@ -38,6 +43,7 @@ class DashboardController extends Controller
             'stats' => $stats,
             'porEstado' => $porEstado,
             'recientes' => $recientes,
+            'pool' => $pool,
             'aiOk' => $ai->isConfigured(),
             'waOk' => $wa->anyLineConnected(),
             'usage' => $usage,

@@ -21,6 +21,16 @@ Panel para atender clientes por WhatsApp con IA, con varias líneas (números), 
 2. Todos los asesores de esa línea lo ven en **📥 Bolsa**; el primero que pulsa **Tomar** (o responde) se lo queda. La toma es atómica: si dos lo toman a la vez, gana uno.
 3. El admin ve todo, filtra por línea y asesor, reasigna o devuelve a la bolsa, y puede responder cualquier conversación. La respuesta siempre sale por el número al que escribió el cliente y queda registrado quién la escribió.
 
+## Diseño y actualizaciones en tiempo real
+- **Modo claro y oscuro** (botones abajo en el menú; "Automático" sigue la configuración del equipo). Funciona en celular: menú lateral desplegable y barra inferior con Inicio, Leads y Chats.
+- **Sin recargar la página:** `public/js/live.js` intercepta enlaces y formularios, pide la página por detrás y reemplaza solo el contenido. Los mensajes de éxito/error salen como avisos flotantes.
+- **En vivo:** las zonas con `data-live="ms"` se actualizan solas (chat cada 3 s, bandeja y leads cada 6–8 s, inicio cada 8–15 s, contador del menú cada 20 s). No necesita servidores extra: funciona en XAMPP y en cualquier hosting. Más adelante se puede cambiar por WebSockets (Laravel Reverb) sin tocar las vistas.
+- **Estilos compilados:** `public/css/panel.css` ya viene compilado (no necesitas Node). Si cambias clases en las vistas, recompila con el ejecutable standalone de Tailwind 3 (descárgalo de las *releases* de tailwindlabs/tailwindcss en GitHub, por ejemplo `tailwindcss-windows-x64.exe`):
+  ```bash
+  tailwindcss -c resources/panel/tailwind.config.js -i resources/panel/panel.css -o public/css/panel.css --minify
+  ```
+- Tipografía: Schibsted Grotesk (licencia OFL) servida desde `public/fonts`, sin depender de Google Fonts.
+
 ## Multimedia (Fase 2)
 - **Notas de voz del cliente:** se descargan de WhatsApp y Gemini las transcribe; el bot responde a lo que dijo. La transcripción se ve en el chat.
 - **Fotos del cliente:** la IA las describe (qué máquina, lugar, documento o problema se ve) y el bot responde con ese contexto.

@@ -42,8 +42,13 @@ class ConversationController extends Controller
 
         $conversation->load('contact', 'line', 'assignee', 'messages.user');
 
+        $list = Conversation::with(['contact', 'line', 'assignee', 'messages' => fn ($q) => $q->reorder()->latest('id')->limit(1)])
+            ->visibleTo($request->user())
+            ->orderByDesc('last_message_at')->limit(40)->get();
+
         return view('conversations.show', [
             'conversation' => $conversation,
+            'list' => $list,
             'lead' => $conversation->latestLead(),
             'sellers' => $request->user()->isAdmin()
                 ? User::where('active', true)
