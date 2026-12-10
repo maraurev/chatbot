@@ -8,8 +8,11 @@ class Media
     /** Extensiones permitidas para subir (panel, catálogo y simulador). */
     public const EXTENSIONS = 'jpg,jpeg,png,pdf,doc,docx,xls,xlsx,ppt,pptx,txt,mp3,ogg,opus,m4a,aac,amr,mp4,3gp';
 
-    /** Tamaño máximo general en KB (WhatsApp permite más en documentos, pero PHP/XAMPP suele limitar la subida). */
-    public const MAX_KB = 16384;
+    /** Tamaño máximo de subida en KB (30 MB). En PHP: upload_max_filesize y post_max_size de al menos 32M. */
+    public const MAX_KB = 30720;
+
+    /** WhatsApp acepta audio y video de hasta 16 MB; si pesan más se envían como documento (hasta 100 MB). */
+    public const MAX_AUDIO_VIDEO_BYTES = 16 * 1024 * 1024;
 
     /** Las imágenes en WhatsApp no pueden pasar de 5 MB. */
     public const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -27,6 +30,27 @@ class Media
             in_array($mime, ['video/mp4', 'video/3gpp'], true) => 'video',
             default => 'document',
         };
+    }
+
+    /** Tipo con el que se envía por WhatsApp, según el peso (audio/video grandes van como documento). */
+    public static function kindFor(?string $mime, ?int $bytes): string
+    {
+        $kind = self::kind($mime);
+
+        return in_array($kind, ['audio', 'video'], true) && (int) $bytes > self::MAX_AUDIO_VIDEO_BYTES ? 'document' : $kind;
+    }
+
+    /** Aviso para el panel cuando el archivo no se enviará como el usuario espera. */
+    public static function sendNote(?string $mime, ?int $bytes): ?string
+    {
+        return self::kind($mime) !== self::kindFor($mime, $bytes)
+            ? 'Pesa más de 16 MB: WhatsApp lo recibirá como documento descargable.'
+            : null;
+    }
+
+    public static function maxMb(): int
+    {
+        return (int) (self::MAX_KB / 1024);
     }
 
     /** "audio/ogg; codecs=opus" → "audio/ogg" */

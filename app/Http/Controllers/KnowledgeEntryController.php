@@ -3,35 +3,33 @@
 namespace App\Http\Controllers;
 
 use App\Models\KnowledgeEntry;
+use App\Services\PromptBuilder;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 
 class KnowledgeEntryController extends Controller
 {
     public function index()
     {
-        return view('knowledge.index', ['entries' => KnowledgeEntry::orderBy('sort')->orderBy('title')->get()]);
-    }
+        $entries = KnowledgeEntry::orderBy('sort')->orderBy('title')->get();
 
-    public function create()
-    {
-        return view('knowledge.form', ['entry' => new KnowledgeEntry(['active' => true])]);
+        return Inertia::render('Knowledge/Index', [
+            'entries' => $entries->map->only('id', 'title', 'content', 'active', 'sort'),
+            'chars' => $entries->where('active', true)->sum(fn ($e) => mb_strlen($e->title . $e->content)),
+            'inlineLimit' => PromptBuilder::INLINE_KNOWLEDGE_CHARS,
+        ]);
     }
 
     public function store(Request $request)
     {
         KnowledgeEntry::create($this->validated($request));
-        return redirect()->route('knowledge.index')->with('ok', 'Información guardada.');
-    }
-
-    public function edit(KnowledgeEntry $entry)
-    {
-        return view('knowledge.form', compact('entry'));
+        return back()->with('ok', 'Información guardada.');
     }
 
     public function update(Request $request, KnowledgeEntry $entry)
     {
         $entry->update($this->validated($request));
-        return redirect()->route('knowledge.index')->with('ok', 'Información actualizada.');
+        return back()->with('ok', 'Información actualizada.');
     }
 
     public function destroy(KnowledgeEntry $entry)

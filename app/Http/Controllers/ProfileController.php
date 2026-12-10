@@ -5,13 +5,14 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Inertia\Inertia;
 
 /** "Mi perfil": cada usuario cambia su nombre, correo y contraseña. */
 class ProfileController extends Controller
 {
     public function edit(Request $request)
     {
-        return view('profile.edit', ['user' => $request->user()]);
+        return Inertia::render('Profile/Edit', ['user' => $request->user()->only('name', 'email')]);
     }
 
     public function update(Request $request)
@@ -33,7 +34,7 @@ class ProfileController extends Controller
 
     public function password(Request $request)
     {
-        $data = $request->validate([
+        $data = $request->validateWithBag('password', [
             'current_password' => ['required', 'current_password'],
             'password' => ['required', 'confirmed', Password::min(8)],
         ], [

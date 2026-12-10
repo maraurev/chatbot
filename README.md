@@ -7,7 +7,7 @@ Panel para atender clientes por WhatsApp con IA, con varias líneas (números), 
 | Módulo | Quién | Para qué |
 |---|---|---|
 | **Inicio** | Todos | Resumen: leads, bolsa, requieren atención, consumo de IA del mes (admin) |
-| **Leads** | Permiso *Leads* | Una pestaña por perfil de bot con sus propias columnas + pestaña "Todos". Filtros por línea, asesor, estado y fechas. Vistas *Mis leads* / *📥 Bolsa*. Exportar CSV |
+| **Leads** | Permiso *Leads* | Una pestaña por perfil de bot con sus propias columnas + pestaña "Todos". Filtros por línea, asesor, estado y fechas. Vistas *Míos* / *Bolsa*. Exportar CSV |
 | **Conversaciones** | Permiso *Conversaciones* | Chats por línea. Tomar de la bolsa, pausar el bot y responder (sale por la línea del cliente) |
 | **Simulador** | Permiso *Simulador* | Probar el bot eligiendo la línea (y su perfil), sin WhatsApp |
 | **Catálogo / Información** | Permisos propios | Productos, máquinas, paquetes y FAQ de la empresa (compartidos por todos los perfiles) |
@@ -18,18 +18,32 @@ Panel para atender clientes por WhatsApp con IA, con varias líneas (números), 
 
 ### Cómo se reparten los leads (bolsa compartida)
 1. Un cliente escribe a una línea → el bot atiende y registra el lead **sin asesor** (bolsa de esa línea).
-2. Todos los asesores de esa línea lo ven en **📥 Bolsa**; el primero que pulsa **Tomar** (o responde) se lo queda. La toma es atómica: si dos lo toman a la vez, gana uno.
+2. Todos los asesores de esa línea lo ven en **Bolsa**; el primero que pulsa **Tomar** (o responde) se lo queda. La toma es atómica: si dos lo toman a la vez, gana uno.
 3. El admin ve todo, filtra por línea y asesor, reasigna o devuelve a la bolsa, y puede responder cualquier conversación. La respuesta siempre sale por el número al que escribió el cliente y queda registrado quién la escribió.
 
-## Diseño y actualizaciones en tiempo real
-- **Modo claro y oscuro** (botones abajo en el menú; "Automático" sigue la configuración del equipo). Funciona en celular: menú lateral desplegable y barra inferior con Inicio, Leads y Chats.
-- **Sin recargar la página:** `public/js/live.js` intercepta enlaces y formularios, pide la página por detrás y reemplaza solo el contenido. Los mensajes de éxito/error salen como avisos flotantes.
-- **En vivo:** las zonas con `data-live="ms"` se actualizan solas (chat cada 3 s, bandeja y leads cada 6–8 s, inicio cada 8–15 s, contador del menú cada 20 s). No necesita servidores extra: funciona en XAMPP y en cualquier hosting. Más adelante se puede cambiar por WebSockets (Laravel Reverb) sin tocar las vistas.
-- **Estilos compilados:** `public/css/panel.css` ya viene compilado (no necesitas Node). Si cambias clases en las vistas, recompila con el ejecutable standalone de Tailwind 3 (descárgalo de las *releases* de tailwindlabs/tailwindcss en GitHub, por ejemplo `tailwindcss-windows-x64.exe`):
+## Panel en React (Inertia)
+- **Laravel + Inertia.js + React 19 + Tailwind 4.** Laravel sigue manejando rutas, login, permisos y validación; cada pantalla es un componente de React en `resources/js/pages`. No hay una API aparte.
+- **Nada recarga la página:** guardar, editar, tomar, eliminar o filtrar se hace en segundo plano. Los errores de validación aparecen junto a cada campo y los mensajes de éxito/error como avisos.
+- **En vivo:** las pantallas piden solo sus datos cada pocos segundos (chat 3 s, bandeja 6 s, leads 8 s, inicio 10 s, contador del menú 20 s). Más adelante se puede pasar a WebSockets (Laravel Reverb) sin rehacer pantallas.
+- **No necesitas Node para usar el sistema:** `public/build` va compilado en el repositorio. Node (18+) solo hace falta si modificas el frontend:
   ```bash
-  tailwindcss -c resources/panel/tailwind.config.js -i resources/panel/panel.css -o public/css/panel.css --minify
+  npm install
+  npm run dev     # mientras desarrollas (recarga al guardar)
+  npm run build   # antes de subir cambios: actualiza public/build
   ```
-- Tipografía: Schibsted Grotesk (licencia OFL) servida desde `public/fonts`, sin depender de Google Fonts.
+- Rutas en React: `route('leads.show', id)` (`resources/js/lib/route.js`) usa los nombres de `routes/web.php`.
+- Modo claro y oscuro; en celular, menú lateral desplegable y barra inferior. Tipografía Schibsted Grotesk (OFL) servida desde `public/fonts`.
+
+## Catálogo (cientos de ítems)
+- Búsqueda (sin importar tildes), filtro por categoría, estado y **etiquetas** (varias a la vez), 25 ítems por página.
+- Crear y editar en un **panel lateral** sin salir de la lista; ahí mismo se suben sus archivos.
+- **Acciones en lote:** agregar/quitar etiqueta, cambiar categoría, activar, desactivar, eliminar.
+- **Archivos de hasta 30 MB** con etiquetas. WhatsApp acepta imágenes de hasta 5 MB y audio/video de hasta 16 MB: los audios y videos más pesados se envían como documento.
+- En **XAMPP** sube el límite de PHP en `C:\xampp\php\php.ini` y reinicia Apache: `upload_max_filesize = 32M` y `post_max_size = 32M`.
+
+## Eliminar líneas y perfiles
+- **Línea:** si tiene conversaciones o leads, se elige la línea destino; pasan con todo su historial (si el cliente ya tenía chat en el destino, los mensajes se juntan). Opcionalmente sus asesores pasan también. La línea queda archivada para conservar su consumo de IA y su número queda libre.
+- **Perfil:** se elige el perfil destino; sus líneas y leads pasan a ese perfil. Los datos de los leads se conservan; los campos que el destino no pide se ven en el lead como «otro perfil». No se puede eliminar el último perfil.
 
 ## Multimedia (Fase 2)
 - **Notas de voz del cliente:** se descargan de WhatsApp y Gemini las transcribe; el bot responde a lo que dijo. La transcripción se ve en el chat.
@@ -38,7 +52,7 @@ Panel para atender clientes por WhatsApp con IA, con varias líneas (números), 
 - **El bot envía archivos:** en *Catálogo* cada ítem puede tener archivos (ficha técnica, fotos, itinerario) y hay *Archivos generales* (brochure, lista de precios). El bot los envía con la herramienta `enviar_archivo` cuando el cliente los pide (máx. 3 por respuesta; solo los de ítems que su perfil usa + los generales).
 - **El asesor envía archivos** desde la conversación (📎); el texto va como pie del archivo.
 - **Simulador:** el botón 📎 permite probar como cliente enviando una nota de voz (mp3/ogg), una foto o un documento.
-- Formatos: PDF, Word, Excel, PowerPoint, TXT, JPG, PNG, MP3, OGG, M4A, AAC, AMR, MP4, 3GP. Máximo 16 MB (imágenes 5 MB, límite de WhatsApp).
+- Formatos: PDF, Word, Excel, PowerPoint, TXT, JPG, PNG, MP3, OGG, M4A, AAC, AMR, MP4, 3GP. Máximo 30 MB (imágenes 5 MB; audio y video de más de 16 MB se envían como documento).
 - Los archivos se guardan en `storage/app/private/media` (no son públicos: solo los ve quien puede ver la conversación). **Inclúyelos en tus copias de seguridad.**
 - Con Gemini, el audio se envía a su API nativa (acepta el `audio/ogg` de WhatsApp tal cual); con otros proveedores se usa el formato `input_audio` de OpenAI.
 
@@ -53,10 +67,10 @@ php artisan serve
 php artisan queue:work      # en otra terminal: procesa los mensajes de WhatsApp
 ```
 
-### Actualizar una instalación existente (Fase 1 y Fase 2)
+### Actualizar una instalación existente
 ```bash
 git pull
-composer install
+composer install            # si avisa que el lock no está al día: composer update inertiajs/inertia-laravel
 php artisan migrate
 php artisan optimize:clear
 ```
@@ -72,6 +86,7 @@ La migración convierte la configuración actual del bot en el perfil **"Princip
 ```bash
 php artisan test
 ```
+`tests/Feature/CatalogoYEliminacionTest.php` cubre etiquetas, filtros, lotes, archivos de 30 MB y eliminar líneas/perfiles con destino. `tests/Feature/AhorroTokensTest.php` cubre el índice del catálogo, la búsqueda corta y el historial con resumen.
 `tests/Feature/Fase2MultimediaTest.php` cubre notas de voz (descarga + transcripción), imágenes en el simulador, envío de archivos del catálogo por el bot, archivos desde el panel y permisos para ver archivos.
 `tests/Feature/Fase1LineasPerfilesTest.php` cubre: ruteo del webhook por línea, respuesta por la línea correcta, una conversación por cliente y línea, bolsa y toma de leads, visibilidad por asesor, pestañas por perfil, simulador, bot apagado por línea y plantillas. La IA y WhatsApp se simulan con `Http::fake`.
 
@@ -82,6 +97,11 @@ app/Services/PromptBuilder.php    instrucciones = empresa + perfil + catálogo +
 app/Services/LeadAssignment.php   bolsa: tomar / asignar / devolver
 app/Services/TemplateManager.php  plantillas ↔ perfiles
 app/Services/MediaProcessor.php   descarga, transcripción/descripción y archivos salientes
+app/Services/CatalogSearch.php    índice y búsqueda del catálogo para la IA (ahorro de tokens)
+app/Services/Reassignment.php     eliminar líneas/perfiles pasando sus chats y leads a un destino
+app/Support/Present.php           datos de los modelos para las pantallas de React
+resources/js/pages/               pantallas (React)
+resources/js/components/          componentes compartidos (botones, modales, chat, etiquetas…)
 app/Support/Media.php             formatos y límites de WhatsApp
 app/Models/WhatsAppLine.php, BotProfile.php, ProfileField.php, AiUsage.php
 ```

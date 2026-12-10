@@ -8,7 +8,9 @@ use App\Models\Lead;
 use App\Models\Message;
 use App\Services\AiClient;
 use App\Services\WhatsAppService;
+use App\Support\Present;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 
 class DashboardController extends Controller
 {
@@ -39,14 +41,14 @@ class DashboardController extends Controller
                 ->selectRaw('coalesce(sum(total_tokens),0) as tokens, coalesce(sum(requests),0) as requests')->first()
             : null;
 
-        return view('dashboard', [
+        return Inertia::render('Dashboard', [
             'stats' => $stats,
             'porEstado' => $porEstado,
-            'recientes' => $recientes,
-            'pool' => $pool,
+            'recientes' => $recientes->map(fn ($l) => Present::lead($l)),
+            'pool' => $pool->map(fn ($l) => Present::lead($l)),
             'aiOk' => $ai->isConfigured(),
             'waOk' => $wa->anyLineConnected(),
-            'usage' => $usage,
+            'usage' => $usage ? ['tokens' => (int) $usage->tokens, 'requests' => (int) $usage->requests] : null,
             'mensajesHoy' => $user->isAdmin() ? Message::whereDate('created_at', today())->count() : null,
         ]);
     }

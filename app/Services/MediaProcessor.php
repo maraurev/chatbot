@@ -86,7 +86,7 @@ class MediaProcessor
         return $conversation->messages()->create([
             'direction' => 'out',
             'sender' => 'bot',
-            'type' => $file->kind(),
+            'type' => Media::kindFor($file->mime, $file->size),
             'body' => '',
             'media_path' => $path,
             'media_mime' => $file->mime,
@@ -108,7 +108,7 @@ class MediaProcessor
             'direction' => $direction,
             'sender' => $sender,
             'user_id' => $userId,
-            'type' => Media::kind($mime),
+            'type' => $direction === 'out' ? Media::kindFor($mime, $upload->getSize()) : Media::kind($mime),
             'body' => (string) $caption,
             'media_path' => $path,
             'media_mime' => $mime,

@@ -15,10 +15,9 @@ class PrivacidadTest extends TestCase
         Setting::setMany(['company_name' => 'PDMaquinaria']);
 
         $this->get('/privacidad')->assertOk()
-            ->assertSee('Política de privacidad')
-            ->assertSee('AndeanBot E.I.R.L.')
-            ->assertSee('admin@andeanbot.com')
-            ->assertSee('Eliminar mis datos')
-            ->assertDontSee('PDMaquinaria');
+            ->assertInertia(fn ($page) => $page->component('Legal/Privacy')
+                ->where('platform.legal_name', 'AndeanBot E.I.R.L.')
+                ->where('platform.email', 'admin@andeanbot.com')
+                ->where('platform.name', 'AndeanBot'));
     }
 }

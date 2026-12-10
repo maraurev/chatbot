@@ -8,10 +8,12 @@ use App\Models\CatalogItem;
 use App\Models\KnowledgeEntry;
 use App\Models\ProfileField;
 use App\Services\BusinessPresets;
+use App\Services\Reassignment;
 use App\Services\TemplateManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Inertia\Inertia;
 
 /** Perfiles de bot: la configuración viva que usa cada línea. */
 class BotProfileController extends Controller
@@ -20,10 +22,18 @@ class BotProfileController extends Controller
 
     public function index()
     {
-        return view('profiles.index', [
-            'profiles' => BotProfile::withCount(['lines', 'leads', 'fields'])->with('lines')->orderBy('name')->get(),
-            'presets' => BusinessPresets::all(),
-            'myTemplates' => BusinessTemplate::with('author')->latest()->get(),
+        return Inertia::render('Profiles/Index', [
+            'profiles' => BotProfile::withCount(['lines', 'leads', 'fields'])->with('lines')->orderBy('name')->get()->map(fn ($p) => [
+                'id' => $p->id, 'name' => $p->name, 'description' => $p->description,
+                'lines' => $p->lines->pluck('name'), 'linesCount' => $p->lines_count, 'leads' => $p->leads_count, 'fields' => $p->fields_count,
+                'catalog' => BotProfile::CATALOG_MODES[$p->catalog_mode] ?? $p->catalog_mode,
+            ]),
+            'sources' => $this->sources(),
+            'templates' => BusinessTemplate::with('author')->latest()->get()->map(fn ($t) => [
+                'id' => $t->id, 'name' => $t->name, 'description' => $t->description, 'fields' => $t->fieldLabels(),
+                'hasCatalog' => $t->hasCatalog(), 'items' => $t->itemsCount(), 'knowledge' => $t->knowledgeCount(),
+                'updated' => $t->updated_at->format('d/m/Y H:i'), 'author' => $t->author?->name,
+            ]),
         ]);
     }
 
@@ -47,7 +57,7 @@ class BotProfileController extends Controller
         } elseif (str_starts_with($source, 'tpl:') && ($tpl = BusinessTemplate::find((int) substr($source, 4)))) {
             $profile = $this->templates->createProfile($tpl->data, $data['name'], $catalogMode, $data['description'] ?? null);
         } else {
-            return back()->withInput()->with('error', 'Elige una plantilla válida.');
+            return back()->with('error', 'Elige una plantilla válida.');
         }
 
         return redirect()->route('profiles.edit', $profile)->with('ok', "Perfil «{$profile->name}» creado. Revísalo y asígnalo a una línea.");
@@ -55,12 +65,19 @@ class BotProfileController extends Controller
 
     public function edit(BotProfile $profile)
     {
-        return view('profiles.form', [
-            'profile' => $profile->load('fields', 'lines'),
+        $profile->load('fields', 'lines');
+
+        return Inertia::render('Profiles/Edit', [
+            'profile' => $profile->only('id', 'name', 'description', 'tone', 'welcome', 'instructions', 'fallback_message', 'catalog_mode', 'knowledge_mode')
+                + ['catalog_categories' => array_values((array) $profile->catalog_categories), 'knowledge_ids' => array_map('intval', (array) $profile->knowledge_ids),
+                   'lines' => $profile->lines->pluck('name')],
+            'fields' => $profile->fields->map->only('id', 'key', 'label', 'type', 'ai_hint', 'required', 'active', 'sort')->values(),
             'categories' => CatalogItem::whereNotNull('category')->where('category', '!=', '')->distinct()->orderBy('category')->pluck('category'),
-            'knowledge' => KnowledgeEntry::orderBy('sort')->orderBy('title')->get(),
-            'myTemplates' => BusinessTemplate::latest()->get(),
-            'presets' => BusinessPresets::all(),
+            'knowledge' => KnowledgeEntry::orderBy('sort')->orderBy('title')->get(['id', 'title']),
+            'sources' => $this->sources(),
+            'catalogModes' => BotProfile::CATALOG_MODES,
+            'knowledgeModes' => BotProfile::KNOWLEDGE_MODES,
+            'fieldTypes' => ProfileField::TYPES,
         ]);
     }
 
@@ -88,15 +105,33 @@ class BotProfileController extends Controller
         return back()->with('ok', 'Perfil guardado.');
     }
 
-    public function destroy(BotProfile $profile)
+    /** Elimina el perfil: sus líneas y leads pasan al perfil que elija el admin. */
+    public function destroy(Request $request, BotProfile $profile, Reassignment $reassign)
     {
-        if ($profile->lines()->exists()) {
-            return back()->with('error', 'Este perfil está asignado a una o más líneas. Asígnales otro perfil antes de eliminarlo.');
+        if (BotProfile::count() <= 1) {
+            return back()->with('error', 'Es el único perfil. Crea otro antes de eliminarlo.');
         }
 
-        $profile->delete();
+        $data = $request->validate([
+            'target_id' => ['required', 'integer', 'exists:bot_profiles,id', Rule::notIn([$profile->id])],
+        ], [
+            'target_id.required' => 'Elige a qué perfil pasan sus líneas y leads.',
+            'target_id.not_in' => 'Elige otro perfil como destino.',
+        ]);
+        $target = BotProfile::findOrFail($data['target_id']);
+        $moved = $reassign->deleteProfile($profile, $target);
 
-        return redirect()->route('profiles.index')->with('ok', 'Perfil eliminado. Sus leads se conservan (aparecen en la pestaña "Todos").');
+        return redirect()->route('profiles.index')
+            ->with('ok', "Perfil «{$profile->name}» eliminado. {$moved['lines']} líneas y {$moved['leads']} leads pasaron a «{$target->name}».");
+    }
+
+    /** Plantillas base y mías, para los selects. */
+    private function sources(): array
+    {
+        return [
+            'base' => collect(BusinessPresets::all())->map(fn ($p, $k) => ['value' => "base:{$k}", 'label' => $p['label']])->values(),
+            'mine' => BusinessTemplate::latest()->get()->map(fn ($t) => ['value' => "tpl:{$t->id}", 'label' => $t->name])->values(),
+        ];
     }
 
     public function duplicate(BotProfile $profile)

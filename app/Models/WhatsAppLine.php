@@ -6,10 +6,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /** Un número de WhatsApp Business de la empresa. */
 class WhatsAppLine extends Model
 {
+    use SoftDeletes;
+
     protected $table = 'whatsapp_lines';
 
     protected $fillable = ['name', 'display_phone', 'phone_number_id', 'access_token', 'bot_profile_id', 'bot_active', 'active'];

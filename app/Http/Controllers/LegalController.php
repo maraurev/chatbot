@@ -2,11 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use Inertia\Inertia;
+
 /** Páginas públicas de la plataforma que pide Meta para publicar las apps (privacidad y eliminación de datos). */
 class LegalController extends Controller
 {
     public function privacy()
     {
-        return view('legal.privacy', ['platform' => config('andeanbot')]);
+        return Inertia::render('Legal/Privacy', [
+            'platform' => config('andeanbot'),
+            'updated' => now()->locale('es')->isoFormat('D [de] MMMM [de] YYYY'),
+        ]);
     }
 }

@@ -10,7 +10,9 @@ use App\Models\WhatsAppLine;
 use App\Services\ChatbotService;
 use App\Services\MediaProcessor;
 use App\Support\Media;
+use App\Models\Setting;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 
 /**
  * Simulador: prueba el bot desde el panel sin WhatsApp, eligiendo la línea (y por lo tanto su perfil).
@@ -44,18 +46,20 @@ class SimulatorController extends Controller
     {
         $line = $this->currentLine($request);
         if (! $line) {
-            return view('simulator.index', ['line' => null, 'lines' => collect(), 'conversation' => null, 'lead' => null, 'history' => collect()]);
+            return Inertia::render('Simulator', ['line' => null, 'lines' => [], 'lead' => null, 'history' => [], 'botActive' => false]);
         }
 
         $conversation = $bot->conversationFor($this->phone($request), 'Cliente de prueba', $line, 'simulador', $request->user()->id);
         $conversation->load('messages');
 
-        return view('simulator.index', [
+        return Inertia::render('Simulator', [
             'history' => $conversation->messages->map(fn ($m) => $this->messagePayload($m))->values(),
-            'line' => $line,
-            'lines' => $this->linesFor($request),
-            'conversation' => $conversation,
-            'lead' => $bot->openLead($conversation),
+            'line' => ['id' => $line->id, 'name' => $line->name, 'botActive' => (bool) $line->bot_active],
+            'lines' => $this->linesFor($request)->map(fn ($l) => ['id' => $l->id, 'name' => $l->name, 'profile' => $l->profile?->name]),
+            'lead' => $this->leadPayload($bot->openLead($conversation)),
+            'botActive' => (bool) $conversation->bot_active,
+            'companyName' => Setting::get('company_name', 'Mi empresa'),
+            'accept' => '.' . str_replace(',', ',.', Media::EXTENSIONS),
         ]);
     }
 
@@ -92,21 +96,27 @@ class SimulatorController extends Controller
             'replies' => $batch->map(fn ($m) => $this->messagePayload($m))->values(),
             'incoming' => $incoming ? $this->messagePayload($incoming) : null,
             'bot_active' => $conversation->fresh()->bot_active,
-            'lead' => $lead ? [
-                'id' => $lead->id,
-                'name' => $lead->name,
-                'interest' => $lead->interest,
-                'status' => $lead->statusLabel(),
-                'data' => $lead->data,
-                'summary' => $lead->summary,
-            ] : null,
+            'lead' => $this->leadPayload($lead),
         ]);
+    }
+
+    private function leadPayload(?Lead $lead): ?array
+    {
+        return $lead ? [
+            'id' => $lead->id,
+            'name' => $lead->name,
+            'interest' => $lead->interest,
+            'status' => $lead->statusLabel(),
+            'data' => (object) ($lead->data ?? []),
+            'summary' => $lead->summary,
+        ] : null;
     }
 
     /** Formato que entiende la vista del simulador. */
     private function messagePayload(Message $m): array
     {
         return [
+            'id' => $m->id,
             'dir' => $m->direction,
             'type' => $m->type,
             'body' => $m->body,

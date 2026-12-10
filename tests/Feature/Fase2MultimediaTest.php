@@ -217,7 +217,9 @@ class Fase2MultimediaTest extends TestCase
         ])->assertRedirect()->assertSessionHasNoErrors();
 
         $this->assertSame(2, CatalogFile::count());
-        $this->actingAs($this->admin)->get("/catalogo/{$item->id}/edit")->assertOk()->assertSee('ficha.pdf');
-        $this->actingAs($this->admin)->get('/catalogo')->assertOk()->assertSee('Brochure');
+        $this->actingAs($this->admin)->get("/catalogo?editar={$item->id}")->assertOk()
+            ->assertInertia(fn ($page) => $page->where('editing.files.0.name', 'ficha.pdf'));
+        $this->actingAs($this->admin)->get('/catalogo?vista=archivos')->assertOk()
+            ->assertInertia(fn ($page) => $page->where('generalFiles.0.title', 'Brochure'));
     }
 }

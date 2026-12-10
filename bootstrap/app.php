@@ -16,11 +16,22 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo('/login');
         $middleware->redirectUsersTo('/');
 
+        $middleware->web(append: [
+            \App\Http\Middleware\HandleInertiaRequests::class,
+            \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,
+        ]);
+
         $middleware->alias([
             'module' => \App\Http\Middleware\EnsureModuleAccess::class,
             'active' => \App\Http\Middleware\EnsureUserIsActive::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        // Sesión vencida (419) en el panel: volver a la pantalla con un aviso, sin la página de error
+        $exceptions->respond(function ($response, $e, $request) {
+            if ($response->getStatusCode() === 419 && $request->header('X-Inertia')) {
+                return back()->with('error', 'La sesión expiró. Vuelve a intentarlo.');
+            }
+            return $response;
+        });
     })->create();

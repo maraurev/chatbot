@@ -7,20 +7,21 @@ use App\Models\WhatsAppLine;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Inertia\Inertia;
 
 class UserController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        return view('users.index', ['users' => User::with('lines')->orderByDesc('active')->orderBy('name')->get()]);
-    }
-
-    public function create()
-    {
-        return view('users.form', [
-            'user' => new User(['role' => 'usuario', 'active' => true, 'permissions' => ['leads', 'conversations']]),
-            'lines' => WhatsAppLine::orderBy('name')->get(),
-            'userLines' => [],
+        return Inertia::render('Users/Index', [
+            'users' => User::with('lines')->orderByDesc('active')->orderBy('name')->get()->map(fn ($u) => [
+                'id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'role' => $u->role, 'roleLabel' => $u->roleLabel(),
+                'isAdmin' => $u->isAdmin(), 'active' => $u->active, 'permissions' => array_values((array) $u->permissions),
+                'lines' => $u->lines->pluck('id'), 'lineNames' => $u->lines->pluck('name'),
+                'lastLogin' => $u->last_login_at?->diffForHumans() ?? 'Nunca', 'me' => $u->is($request->user()),
+            ]),
+            'modules' => User::MODULES,
+            'lines' => WhatsAppLine::orderBy('name')->get(['id', 'name', 'display_phone']),
         ]);
     }
 
@@ -30,16 +31,7 @@ class UserController extends Controller
         $user = User::create($data);
         $user->lines()->sync($request->input('lines', []));
 
-        return redirect()->route('users.index')->with('ok', 'Usuario creado.');
-    }
-
-    public function edit(User $user)
-    {
-        return view('users.form', [
-            'user' => $user,
-            'lines' => WhatsAppLine::orderBy('name')->get(),
-            'userLines' => $user->lines()->pluck('whatsapp_lines.id')->all(),
-        ]);
+        return back()->with('ok', 'Usuario creado.');
     }
 
     public function update(Request $request, User $user)
@@ -49,10 +41,10 @@ class UserController extends Controller
         // No dejar el sistema sin ningún administrador activo
         $losesAdmin = $user->isAdmin() && $user->active && ($data['role'] !== 'admin' || ! $data['active']);
         if ($losesAdmin && User::where('role', 'admin')->where('active', true)->count() <= 1) {
-            return back()->withInput()->with('error', 'Debe quedar al menos un administrador activo.');
+            return back()->with('error', 'Debe quedar al menos un administrador activo.');
         }
         if ($user->is($request->user()) && ! $data['active']) {
-            return back()->withInput()->with('error', 'No puedes desactivar tu propio usuario.');
+            return back()->with('error', 'No puedes desactivar tu propio usuario.');
         }
 
         if (empty($data['password'])) {
@@ -61,7 +53,7 @@ class UserController extends Controller
         $user->update($data);
         $user->lines()->sync($request->input('lines', []));
 
-        return redirect()->route('users.index')->with('ok', 'Usuario actualizado.');
+        return back()->with('ok', 'Usuario actualizado.');
     }
 
     public function destroy(Request $request, User $user)

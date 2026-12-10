@@ -62,8 +62,12 @@ Route::middleware(['auth', 'active'])->group(function () {
     });
 
     Route::middleware('module:catalog')->group(function () {
-        Route::resource('catalogo', CatalogItemController::class)->except(['show'])
+        Route::post('/catalogo/lote', [CatalogItemController::class, 'bulk'])->name('catalog.bulk');
+        Route::resource('catalogo', CatalogItemController::class)->only(['index', 'store', 'update', 'destroy'])
             ->parameters(['catalogo' => 'item'])->names('catalog');
+        Route::post('/etiquetas', [CatalogItemController::class, 'storeTag'])->name('tags.store');
+        Route::put('/etiquetas/{tag}', [CatalogItemController::class, 'updateTag'])->name('tags.update');
+        Route::delete('/etiquetas/{tag}', [CatalogItemController::class, 'destroyTag'])->name('tags.destroy');
 
         // Archivos que el bot puede enviar (por ítem o generales)
         Route::post('/catalogo/{item}/archivos', [CatalogFileController::class, 'store'])->name('catalog.files.store');
@@ -74,7 +78,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     });
 
     Route::middleware('module:knowledge')->group(function () {
-        Route::resource('informacion', KnowledgeEntryController::class)->except(['show'])
+        Route::resource('informacion', KnowledgeEntryController::class)->only(['index', 'store', 'update', 'destroy'])
             ->parameters(['informacion' => 'entry'])->names('knowledge');
     });
 
@@ -113,12 +117,12 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     // Solo administradores
     Route::middleware('module:lines')->group(function () {
-        Route::resource('lineas', LineController::class)->except(['show'])
+        Route::resource('lineas', LineController::class)->only(['index', 'store', 'update', 'destroy'])
             ->parameters(['lineas' => 'line'])->names('lines');
     });
 
     Route::middleware('module:users')->group(function () {
-        Route::resource('usuarios', UserController::class)->except(['show'])
+        Route::resource('usuarios', UserController::class)->only(['index', 'store', 'update', 'destroy'])
             ->parameters(['usuarios' => 'user'])->names('users');
     });
 });

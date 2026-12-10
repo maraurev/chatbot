@@ -77,8 +77,8 @@ class Fase1LineasPerfilesTest extends TestCase
     public function test_admin_puede_abrir_todas_las_pantallas(): void
     {
         $this->actingAs($this->admin);
-        foreach (['/', '/leads', '/leads?perfil=todos', '/conversaciones', '/perfiles', '/perfiles/' . $this->ventas->bot_profile_id, '/lineas', '/lineas/create',
-                  '/lineas/' . $this->ventas->id . '/edit', '/usuarios', '/usuarios/create', '/configuracion', '/simulador', '/catalogo', '/informacion', '/mi-perfil'] as $url) {
+        foreach (['/', '/leads', '/leads?perfil=todos', '/conversaciones', '/perfiles', '/perfiles/' . $this->ventas->bot_profile_id, '/lineas',
+                  '/usuarios', '/configuracion', '/configuracion?tab=ia', '/catalogo?editar=nuevo', '/catalogo?vista=archivos', '/simulador', '/catalogo', '/informacion', '/mi-perfil'] as $url) {
             $this->get($url)->assertOk();
         }
     }
@@ -178,7 +178,9 @@ class Fase1LineasPerfilesTest extends TestCase
 
         $this->actingAs($this->admin)
             ->get('/leads?perfil=' . $this->reclamos->bot_profile_id)
-            ->assertOk()->assertSee('Número de pedido')->assertSee('PED-77');
+            ->assertOk()->assertInertia(fn ($page) => $page->component('Leads/Index')
+                ->where('fields.0.label', 'Número de pedido')
+                ->where('leads.data.0.data.numero_pedido', 'PED-77'));
 
         $this->actingAs($this->admin)
             ->get('/leads/exportar?perfil=' . $this->reclamos->bot_profile_id)

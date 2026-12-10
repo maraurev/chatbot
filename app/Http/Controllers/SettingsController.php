@@ -6,6 +6,7 @@ use App\Models\Setting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\Rule;
+use Inertia\Inertia;
 
 class SettingsController extends Controller
 {
@@ -31,10 +32,11 @@ class SettingsController extends Controller
         }
         $secretsSet = collect(Setting::SECRET_KEYS)->mapWithKeys(fn ($k) => [$k => (bool) Setting::get($k)]);
 
-        return view('settings.index', [
-            'v' => $values,
+        return Inertia::render('Settings', [
+            'values' => $values,
             'secretsSet' => $secretsSet,
             'webhookUrl' => url('/webhook/whatsapp'),
+            'tab' => request('tab', 'empresa'),
         ]);
     }
 
@@ -66,7 +68,7 @@ class SettingsController extends Controller
             Setting::set($key, is_string($value) ? trim($value) : $value);
         }
 
-        return redirect()->route('settings.index', ['tab' => $section])->with('ok', 'Configuración guardada.');
+        return back()->with('ok', 'Configuración guardada.');
     }
 
     /**

@@ -1,9 +1,129 @@
 @import 'tailwindcss';
 
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../storage/framework/views/*.php';
+@source '../js';
+@source '../../app/Models';
 
-@theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+@custom-variant dark (&:where(.dark, .dark *));
+
+@font-face {
+    font-family: "Schibsted Grotesk";
+    src: url("/fonts/schibsted-grotesk.woff") format("woff");
+    font-weight: 400 900;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: "Schibsted Grotesk";
+    src: url("/fonts/schibsted-grotesk-italic.woff") format("woff");
+    font-weight: 400 900;
+    font-style: italic;
+    font-display: swap;
+}
+
+/* ---------------------------------------------------------------- tokens (claro / oscuro) */
+:root {
+    --canvas: 242 244 241;     /* gris salvia muy claro */
+    --surface: 255 255 255;
+    --raised: 247 249 247;
+    --line: 222 228 224;
+    --ink: 22 33 28;           /* casi negro verdoso */
+    --muted: 92 107 100;
+    --brand: 17 105 79;        /* pino */
+    --brand-ink: 255 255 255;
+    --brand-soft: 226 241 234;
+    --pool: 201 138 6;         /* ámbar: la bolsa, lo que espera a alguien */
+    --pool-soft: 251 240 213;
+    --danger: 196 64 47;
+    --danger-soft: 251 230 226;
+    --chat: 228 235 231;
+    --bubble-in: 255 255 255;
+    --bubble-out: 220 246 228;
+    --bubble-agent: 221 236 250;
+    --shadow: 22 33 28;
+    color-scheme: light;
+}
+.dark {
+    --canvas: 14 20 18;
+    --surface: 21 29 26;
+    --raised: 27 37 33;
+    --line: 41 53 48;
+    --ink: 230 238 234;
+    --muted: 147 163 155;
+    --brand: 68 196 149;
+    --brand-ink: 6 32 22;
+    --brand-soft: 19 48 38;
+    --pool: 233 178 58;
+    --pool-soft: 46 37 16;
+    --danger: 240 112 95;
+    --danger-soft: 58 23 19;
+    --chat: 17 24 21;
+    --bubble-in: 31 42 37;
+    --bubble-out: 21 64 47;
+    --bubble-agent: 24 46 72;
+    --shadow: 0 0 0;
+    color-scheme: dark;
+}
+
+@theme inline {
+    --font-sans: "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+    --color-canvas: rgb(var(--canvas));
+    --color-surface: rgb(var(--surface));
+    --color-raised: rgb(var(--raised));
+    --color-line: rgb(var(--line));
+    --color-ink: rgb(var(--ink));
+    --color-muted: rgb(var(--muted));
+    --color-brand: rgb(var(--brand));
+    --color-brand-ink: rgb(var(--brand-ink));
+    --color-brand-soft: rgb(var(--brand-soft));
+    --color-pool: rgb(var(--pool));
+    --color-pool-soft: rgb(var(--pool-soft));
+    --color-danger: rgb(var(--danger));
+    --color-danger-soft: rgb(var(--danger-soft));
+    --color-chat: rgb(var(--chat));
+    --color-chat-in: rgb(var(--bubble-in));
+    --color-chat-out: rgb(var(--bubble-out));
+    --color-chat-agent: rgb(var(--bubble-agent));
+    --radius-panel: 14px;
+    --radius-control: 10px;
+    --shadow-pop: 0 12px 32px -12px rgb(var(--shadow) / 0.35), 0 2px 6px -2px rgb(var(--shadow) / 0.15);
+}
+
+@layer base {
+    *, ::after, ::before { border-color: var(--color-line); }
+    html { -webkit-text-size-adjust: 100%; }
+    body { @apply bg-canvas text-ink font-sans antialiased; }
+    h1, h2, h3 { @apply tracking-tight; }
+    button:not(:disabled), [role="button"]:not(:disabled) { cursor: pointer; }
+
+    input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]), select, textarea {
+        @apply bg-surface text-ink border border-line rounded-control px-3 py-2 placeholder:text-muted/70 text-base sm:text-sm
+               focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 transition-colors;
+    }
+    select { @apply pr-8; }
+    input[type=checkbox], input[type=radio] { accent-color: rgb(var(--brand)); @apply w-4 h-4; }
+    :focus-visible { @apply outline-none ring-2 ring-brand/40 ring-offset-2 ring-offset-canvas; }
+    ::selection { background: rgb(var(--brand) / 0.25); }
+}
+
+@utility panel { @apply bg-surface border border-line rounded-panel; }
+@utility label { @apply block text-sm font-medium text-ink mb-1.5; }
+@utility hint { @apply text-xs text-muted mt-1; }
+@utility link { @apply text-brand font-medium hover:underline underline-offset-2; }
+@utility table-head { & th { @apply px-4 py-2.5 text-left text-xs font-semibold text-muted bg-raised border-b border-line whitespace-nowrap; } }
+@utility is-pool { box-shadow: inset 3px 0 0 rgb(var(--pool)); }
+@utility scroll-thin { scrollbar-width: thin; scrollbar-color: rgb(var(--line)) transparent; }
+
+/* ---------------------------------------------------------------- movimiento (respuesta a acciones) */
+.toast-enter { animation: toast-in .22s ease-out; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.flash-new { animation: flash-new 1.6s ease-out; }
+@keyframes flash-new { from { background-color: rgb(var(--brand) / 0.14); } to { background-color: transparent; } }
+.modal-enter { animation: modal-in .16s ease-out; }
+@keyframes modal-in { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
+.demo-step { opacity: 0; transform: translateY(10px); animation: demo-in .5s ease-out forwards; }
+@keyframes demo-in { to { opacity: 1; transform: none; } }
+.wave span { display: inline-block; width: 3px; border-radius: 2px; background: currentColor; margin-right: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+    .demo-step, .toast-enter, .flash-new, .modal-enter { animation: none !important; opacity: 1 !important; transform: none !important; }
 }

@@ -7,7 +7,9 @@ use App\Models\Lead;
 use App\Models\User;
 use App\Models\WhatsAppLine;
 use App\Services\LeadAssignment;
+use App\Support\Present;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Illuminate\Validation\Rule;
 
 class LeadController extends Controller
@@ -80,16 +82,19 @@ class LeadController extends Controller
         $poolCount = Lead::visibleTo($user)->whereNull('assigned_user_id')
             ->when($profile, fn ($q) => $q->where('bot_profile_id', $profile->id))->count();
 
-        return view('leads.index', [
-            'leads' => $this->filtered($request, $profile)->paginate(20)->withQueryString(),
-            'profiles' => $profiles,
-            'profile' => $profile,
-            'fields' => $profile ? $profile->activeFields()->get() : collect(),
-            'counts' => $counts,
-            'totalCount' => $counts->sum(),
+        $leads = $this->filtered($request, $profile)->paginate(20)->withQueryString();
+        $leads->getCollection()->transform(fn ($l) => Present::lead($l));
+
+        return Inertia::render('Leads/Index', [
+            'leads' => $leads,
+            'profiles' => $profiles->map(fn ($p) => ['id' => $p->id, 'name' => $p->name, 'count' => (int) ($counts[$p->id] ?? 0)]),
+            'tab' => $profile ? $profile->id : 'todos',
+            'fields' => $profile ? $profile->activeFields()->get(['key', 'label']) : [],
+            'totalCount' => (int) $counts->sum(),
             'poolCount' => $poolCount,
-            'lines' => $this->linesFor($user),
-            'sellers' => $user->isAdmin() ? User::where('active', true)->orderBy('name')->get() : collect(),
+            'lines' => $this->linesFor($user)->map->only('id', 'name'),
+            'sellers' => $user->isAdmin() ? User::where('active', true)->orderBy('name')->get(['id', 'name']) : [],
+            'filters' => $request->only(['vista', 'q', 'linea', 'vendedor', 'status', 'desde', 'hasta']),
         ]);
     }
 
@@ -100,12 +105,26 @@ class LeadController extends Controller
         $lead->load('contact', 'line', 'assignee', 'profile.fields');
         $conversation = $lead->conversation()?->load('messages.user');
 
-        return view('leads.show', [
-            'lead' => $lead,
-            'conversation' => $conversation,
-            'fields' => $lead->profile?->fields ?? collect(),
+        $fields = $lead->profile?->fields ?? collect();
+        $known = $fields->pluck('key')->all();
+
+        return Inertia::render('Leads/Show', [
+            'lead' => Present::lead($lead) + [
+                'notes' => $lead->notes,
+                'channel' => $lead->contact?->channel,
+                'profileId' => $lead->bot_profile_id,
+                'taken' => $lead->taken_at?->diffForHumans(),
+                'updated' => $lead->updated_at?->diffForHumans(),
+            ],
+            'conversation' => $conversation ? [
+                'id' => $conversation->id,
+                'messages' => $conversation->messages->map(fn ($m) => Present::message($m)),
+            ] : null,
+            'fields' => $fields->map->only('key', 'label', 'type', 'active')->values(),
+            // Datos que vienen de otro perfil (por ejemplo, tras eliminar el perfil original)
+            'otherData' => (object) collect((array) $lead->data)->except($known)->all(),
             'canManage' => $this->canManage($request->user(), $lead),
-            'sellers' => $this->sellersFor($lead),
+            'sellers' => $this->sellersFor($lead)->map->only('id', 'name'),
         ]);
     }
 
@@ -128,11 +147,11 @@ class LeadController extends Controller
         return back()->with('ok', 'Lead actualizado.');
     }
 
-    /** Cambia solo el estado desde la tabla de leads (AJAX). */
+    /** Cambia solo el estado desde la tabla de leads. */
     public function updateStatus(Request $request, Lead $lead)
     {
         if (! $this->canManage($request->user(), $lead)) {
-            return response()->json(['ok' => false, 'error' => 'Primero toma este lead.'], 403);
+            return back()->with('error', 'Primero toma este lead.');
         }
 
         $data = $request->validate([
@@ -140,7 +159,7 @@ class LeadController extends Controller
         ]);
         $lead->update($data);
 
-        return response()->json(['ok' => true, 'label' => $lead->statusLabel()]);
+        return back()->with('ok', 'Estado: ' . $lead->statusLabel());
     }
 
     /** El asesor toma un lead de la bolsa. */
