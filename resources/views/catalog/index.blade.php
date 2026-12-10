@@ -17,7 +17,7 @@
         <tbody class="divide-y">
         @forelse ($items as $item)
             <tr class="hover:bg-raised">
-                <td class="px-4 py-3"><div class="font-medium">{{ $item->name }}</div><div class="text-xs text-muted">{{ \Illuminate\Support\Str::limit($item->description, 70) }}</div></td>
+                <td class="px-4 py-3"><div class="font-medium">{{ $item->name }}</div><div class="text-xs text-muted">{{ \Illuminate\Support\Str::limit($item->description, 70) }}</div>@if ($item->tags->isNotEmpty())<div class="mt-1 flex flex-wrap gap-1">@foreach ($item->tags as $tag)<span class="chip-quiet text-[11px]">{{ $tag->name }}</span>@endforeach</div>@endif</td>
                 <td class="px-4 py-3">{{ $item->category ?: '—' }}</td>
                 <td class="px-4 py-3 whitespace-nowrap">
                     @if ($item->price !== null) {{ $item->currency }} {{ number_format((float) $item->price, 2) }} <span class="text-muted">{{ $item->price_unit }}</span>

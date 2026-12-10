@@ -85,3 +85,14 @@ app/Services/MediaProcessor.php   descarga, transcripción/descripción y archiv
 app/Support/Media.php             formatos y límites de WhatsApp
 app/Models/WhatsAppLine.php, BotProfile.php, ProfileField.php, AiUsage.php
 ```
+
+## Ahorro de tokens
+
+La IA recibe solo lo necesario en cada mensaje:
+
+- **Catálogo:** si tiene hasta 15 ítems va completo; si es más grande, solo va un índice (categorías y etiquetas con su cantidad). El bot usa `buscar_catalogo` (texto, categoría, etiqueta, precio máximo; 5 resultados cortos, sin tildes, por relevancia) y `ver_item` para la ficha completa de un ítem.
+- **Archivos:** solo se listan los generales; los de cada ítem aparecen al buscarlo.
+- **Información adicional:** completa si es corta (≤ 2500 caracteres); si no, solo los títulos y el bot usa `leer_info`.
+- **Historial:** los últimos 10 mensajes (recortados a 700 caracteres) más un resumen de lo anterior, que se actualiza cada 10 mensajes.
+- **Orden del prompt:** primero lo fijo y al final lo que cambia, para aprovechar el caché de Gemini.
+- **Consumo:** por línea (Líneas → promedio por llamada) y por conversación (`conversations.ai_tokens`).

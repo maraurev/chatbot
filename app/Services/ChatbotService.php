@@ -11,6 +11,7 @@ use App\Models\Message;
 use App\Models\Setting;
 use App\Models\WhatsAppLine;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 /**
  * Motor del chatbot: toma la conversación, usa el perfil de la línea, consulta a la IA,
@@ -18,7 +19,12 @@ use Illuminate\Support\Facades\Log;
  */
 class ChatbotService
 {
-    private const HISTORY_LIMIT = 20;
+    /** Mensajes recientes que van completos; lo anterior va resumido. */
+    public const HISTORY_LIMIT = 10;
+    /** Cuántos mensajes fuera de la ventana se acumulan antes de actualizar el resumen. */
+    public const SUMMARY_BATCH = 10;
+    /** Largo máximo de cada mensaje del historial (transcripciones largas, textos pegados...). */
+    public const MESSAGE_CHARS = 700;
     private const MAX_TOOL_ROUNDS = 5;
     private const OPEN_STATUSES = ['nuevo', 'en_proceso', 'requiere_atencion'];
 
@@ -29,6 +35,7 @@ class ChatbotService
         private AiClient $ai,
         private PromptBuilder $prompts,
         private MediaProcessor $media,
+        private CatalogSearch $catalog,
     ) {}
 
     /** Busca o crea el contacto y su conversación en esa línea. */
@@ -109,13 +116,14 @@ class ChatbotService
         $contact = $conversation->contact;
         $lead = $this->openLead($conversation);
 
-        $messages = [['role' => 'system', 'content' => $this->prompts->build($contact, $lead, $profile)]];
+        $history = $conversation->messages()->reorder()->orderByDesc('id')->limit(self::HISTORY_LIMIT)->get()->reverse()->values();
+        $summary = $this->summarizeOlder($conversation, $history->first()?->id);
 
-        $history = $conversation->messages()->reorder()->orderByDesc('id')->limit(self::HISTORY_LIMIT)->get()->reverse();
+        $messages = [['role' => 'system', 'content' => $this->prompts->build($contact, $lead, $profile, $summary)]];
         foreach ($history as $m) {
             $messages[] = [
                 'role' => $m->direction === 'in' ? 'user' : 'assistant',
-                'content' => $m->forAi(),
+                'content' => Str::limit($m->forAi(), self::MESSAGE_CHARS, ' […]'),
             ];
         }
 
@@ -126,9 +134,7 @@ class ChatbotService
         try {
             for ($round = 0; $round < self::MAX_TOOL_ROUNDS; $round++) {
                 $answer = $this->ai->chat($messages, $tools);
-                if ($this->ai->lastUsage) {
-                    AiUsage::record($line->id, $this->ai->lastUsage);
-                }
+                $this->recordUsage($conversation);
 
                 $toolCalls = $answer['tool_calls'] ?? [];
                 if (! $toolCalls) {
@@ -222,10 +228,10 @@ class ChatbotService
                 'type' => 'function',
                 'function' => [
                     'name' => 'enviar_archivo',
-                    'description' => 'Envía al cliente un archivo de la lista ARCHIVOS QUE PUEDES ENVIAR (ficha técnica, itinerario, brochure...). Se envía después de tu mensaje.',
+                    'description' => 'Envía al cliente un archivo (ficha técnica, itinerario, brochure...) por su número de [Archivo N]. Se envía después de tu mensaje.',
                     'parameters' => [
                         'type' => 'object',
-                        'properties' => ['archivo_id' => ['type' => 'integer', 'description' => 'Número del archivo de la lista']],
+                        'properties' => ['archivo_id' => ['type' => 'integer', 'description' => 'Número del archivo']],
                         'required' => ['archivo_id'],
                     ],
                 ],
@@ -237,11 +243,42 @@ class ChatbotService
                 'type' => 'function',
                 'function' => [
                     'name' => 'buscar_catalogo',
-                    'description' => 'Busca ítems del catálogo por nombre, categoría o descripción.',
+                    'description' => 'Busca en el catálogo. Devuelve los ítems más relevantes en formato corto (nombre, precio, disponibilidad).',
                     'parameters' => [
                         'type' => 'object',
-                        'properties' => ['texto' => ['type' => 'string', 'description' => 'Texto a buscar']],
-                        'required' => ['texto'],
+                        'properties' => [
+                            'texto' => ['type' => 'string', 'description' => 'Palabras clave de lo que busca el cliente (ej. "excavadora 20 toneladas")'],
+                            'categoria' => ['type' => 'string', 'description' => 'Opcional: una de las categorías del catálogo'],
+                            'etiqueta' => ['type' => 'string', 'description' => 'Opcional: una de las etiquetas del catálogo'],
+                            'precio_max' => ['type' => 'number', 'description' => 'Opcional: presupuesto máximo del cliente'],
+                        ],
+                    ],
+                ],
+            ];
+            $tools[] = [
+                'type' => 'function',
+                'function' => [
+                    'name' => 'ver_item',
+                    'description' => 'Ficha completa de un ítem del catálogo (descripción, características, archivos). Úsala solo cuando el cliente se interese en ese ítem.',
+                    'parameters' => [
+                        'type' => 'object',
+                        'properties' => ['item_id' => ['type' => 'integer', 'description' => 'Número [ID N] del ítem']],
+                        'required' => ['item_id'],
+                    ],
+                ],
+            ];
+        }
+
+        if ($profile->knowledgeQuery()->exists()) {
+            $tools[] = [
+                'type' => 'function',
+                'function' => [
+                    'name' => 'leer_info',
+                    'description' => 'Lee un tema de la INFORMACIÓN ADICIONAL por su número [Info N].',
+                    'parameters' => [
+                        'type' => 'object',
+                        'properties' => ['info_id' => ['type' => 'integer', 'description' => 'Número del tema']],
+                        'required' => ['info_id'],
                     ],
                 ],
             ];
@@ -257,6 +294,8 @@ class ChatbotService
                 'guardar_lead' => $this->toolSaveLead($args, $conversation, $profile),
                 'derivar_a_humano' => $this->toolHandoff($args, $conversation, $profile),
                 'buscar_catalogo' => $this->toolSearchCatalog($args, $profile),
+                'ver_item' => $this->toolShowItem($args, $profile),
+                'leer_info' => $this->toolReadInfo($args, $profile),
                 'enviar_archivo' => $this->toolSendFile($args, $profile),
                 default => ['ok' => false, 'error' => "Herramienta desconocida: {$name}"],
             };
@@ -340,24 +379,88 @@ class ChatbotService
 
     private function toolSearchCatalog(array $args, BotProfile $profile): array
     {
-        $q = trim($args['texto'] ?? '');
-        $items = $profile->catalogQuery()
-            ->where(function ($w) use ($q) {
-                foreach (preg_split('/\s+/', $q) as $word) {
-                    if (mb_strlen($word) < 2) {
-                        continue;
-                    }
-                    $w->orWhere('name', 'like', "%{$word}%")
-                        ->orWhere('category', 'like', "%{$word}%")
-                        ->orWhere('description', 'like', "%{$word}%");
-                }
-            })
-            ->limit(10)->get();
+        $found = $this->catalog->search(
+            $profile,
+            $args['texto'] ?? null,
+            $args['categoria'] ?? null,
+            array_filter([$args['etiqueta'] ?? null]),
+            isset($args['precio_max']) ? (float) $args['precio_max'] : null,
+        );
 
-        return [
-            'ok' => true,
-            'resultados' => $items->isEmpty() ? 'Sin resultados' : $items->map->toPromptLine()->implode("\n"),
-        ];
+        $result = ['ok' => true, 'resultados' => $this->catalog->forAi($found['items'], $found['total'])];
+        if ($found['total'] === 0) {
+            $result['sugerencia'] = 'No hay coincidencias. Prueba con otras palabras o una categoría. ' . $this->catalog->index($profile);
+        }
+        return $result;
+    }
+
+    private function toolShowItem(array $args, BotProfile $profile): array
+    {
+        $detail = $this->catalog->detail($profile, (int) ($args['item_id'] ?? 0));
+
+        return $detail ? ['ok' => true, 'item' => $detail] : ['ok' => false, 'error' => 'Ese ítem no existe o no está disponible en esta línea.'];
+    }
+
+    private function toolReadInfo(array $args, BotProfile $profile): array
+    {
+        $info = $this->catalog->knowledge($profile, (int) ($args['info_id'] ?? 0));
+
+        return $info ? ['ok' => true, 'titulo' => $info->title, 'contenido' => $info->content] : ['ok' => false, 'error' => 'Ese tema no existe.'];
+    }
+
+    // ------------------------------------------------------------------ ahorro de tokens
+
+    /**
+     * Resumen de los mensajes que ya no entran en la ventana del historial.
+     * Se actualiza cada SUMMARY_BATCH mensajes, con una llamada corta y sin herramientas.
+     */
+    private function summarizeOlder(Conversation $conversation, ?int $firstInWindow): ?string
+    {
+        if (! $firstInWindow) {
+            return $conversation->summary;
+        }
+
+        $pending = $conversation->messages()->reorder()
+            ->where('id', '<', $firstInWindow)
+            ->when($conversation->summary_until_id, fn ($q, $id) => $q->where('id', '>', $id))
+            ->orderBy('id')->get();
+
+        if ($pending->count() < self::SUMMARY_BATCH) {
+            return $conversation->summary;
+        }
+
+        $transcript = $pending->map(fn ($m) => ($m->direction === 'in' ? 'Cliente: ' : 'Empresa: ') . Str::limit($m->forAi(), 400))->implode("\n");
+
+        try {
+            $answer = $this->ai->chat([
+                ['role' => 'system', 'content' => 'Resume en español, en máximo 80 palabras y en viñetas cortas, lo importante de esta conversación de WhatsApp entre un cliente y una empresa: qué busca el cliente, datos que dio, productos y precios mencionados, acuerdos y pendientes. Sin saludos ni relleno.'],
+                ['role' => 'user', 'content' => ($conversation->summary ? "Resumen previo:\n{$conversation->summary}\n\nMensajes nuevos:\n" : '') . $transcript],
+            ]);
+            $this->recordUsage($conversation);
+
+            $text = trim((string) ($answer['content'] ?? ''));
+            if ($text !== '') {
+                $conversation->update(['summary' => Str::limit($text, 1200), 'summary_until_id' => $pending->last()->id]);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('No se pudo resumir la conversación ' . $conversation->id . ': ' . $e->getMessage());
+        }
+
+        return $conversation->summary;
+    }
+
+    private function recordUsage(Conversation $conversation): void
+    {
+        $usage = $this->ai->lastUsage;
+        if (! $usage) {
+            return;
+        }
+        AiUsage::record($conversation->whatsapp_line_id, $usage);
+        $tokens = (int) ($usage['total_tokens'] ?? (($usage['prompt_tokens'] ?? 0) + ($usage['completion_tokens'] ?? 0)));
+        Conversation::whereKey($conversation->id)->update([
+            'ai_requests' => \DB::raw('ai_requests + 1'),
+            'ai_tokens' => \DB::raw('ai_tokens + ' . $tokens),
+        ]);
     }
 
     // ------------------------------------------------------------------ utilidades

@@ -13,10 +13,21 @@ use App\Models\Setting;
  */
 class PromptBuilder
 {
-    /** Si el catálogo del perfil tiene más ítems que esto, el bot usa la herramienta buscar_catalogo. */
-    public const MAX_ITEMS_IN_PROMPT = 60;
+    /** Catálogos pequeños van completos en el prompt (sale más barato que una búsqueda extra). */
+    public const INLINE_CATALOG_ITEMS = 15;
+    public const INLINE_CATALOG_CHARS = 4000;
+    /** La información adicional va completa solo si es corta; si no, solo los títulos. */
+    public const INLINE_KNOWLEDGE_CHARS = 2500;
+    /** Archivos generales (sin ítem) que se listan; los de cada ítem aparecen al buscarlo. */
+    public const GENERAL_FILES = 15;
 
-    public function build(Contact $contact, ?Lead $lead, BotProfile $profile): string
+    public function __construct(private CatalogSearch $catalog) {}
+
+    /**
+     * El orden importa: primero lo fijo (empresa, reglas, catálogo) y al final lo que cambia
+     * (resumen, fecha, datos del cliente). Así Gemini reutiliza en caché el inicio del prompt.
+     */
+    public function build(Contact $contact, ?Lead $lead, BotProfile $profile, ?string $summary = null): string
     {
         $company = Setting::get('company_name', 'la empresa');
         $p = [];
@@ -52,7 +63,7 @@ class PromptBuilder
 
         $usesCatalog = $profile->catalog_mode !== 'none';
         $sourceRule = $usesCatalog
-            ? 'NUNCA inventes precios, disponibilidad, características ni promociones. Usa únicamente el CATÁLOGO y la INFORMACIÓN ADICIONAL. Si algo no está, di que un asesor lo confirmará.'
+            ? 'NUNCA inventes precios, disponibilidad, características ni promociones. Usa únicamente el CATÁLOGO (o lo que devuelva buscar_catalogo / ver_item) y la INFORMACIÓN ADICIONAL. Si algo no está, di que un asesor lo confirmará.'
             : 'No des precios ni cotizaciones: esta línea no atiende ventas. Si el cliente quiere comprar o cotizar, indícale amablemente que un asesor de ventas lo contactará.';
 
         $p[] = <<<TXT
@@ -80,30 +91,31 @@ TXT;
         }
 
         if ($usesCatalog) {
-            $total = $profile->catalogQuery()->count();
-            if ($total > 0) {
-                $items = $profile->catalogQuery()->orderBy('sort')->orderBy('name')->limit(self::MAX_ITEMS_IN_PROMPT)->get();
-                $p[] = "CATÁLOGO ({$total} ítems):\n" . $items->map->toPromptLine()->implode("\n");
-                if ($total > self::MAX_ITEMS_IN_PROMPT) {
-                    $p[] = 'El catálogo es más grande de lo que se muestra. Si el cliente pregunta por algo que no aparece arriba, usa la herramienta buscar_catalogo antes de responder.';
-                }
-            } else {
-                $p[] = 'CATÁLOGO: aún no hay ítems cargados. Si preguntan precios, indica que un asesor les enviará la información.';
-            }
+            $p[] = $this->catalogSection($profile);
         }
 
-        $files = $profile->filesQuery()->limit(40)->get();
-        if ($files->isNotEmpty()) {
-            $p[] = "ARCHIVOS QUE PUEDES ENVIAR (con la herramienta enviar_archivo, solo cuando el cliente los pida o le sean claramente útiles; máximo 3 por respuesta):\n"
-                . $files->map->toPromptLine()->implode("\n");
+        $general = $profile->filesQuery()->whereNull('catalog_item_id')->limit(self::GENERAL_FILES + 1)->get();
+        if ($general->isNotEmpty() || $profile->filesQuery()->exists()) {
+            $p[] = "ARCHIVOS: puedes enviar archivos con la herramienta enviar_archivo, solo cuando el cliente los pida o le sean claramente útiles (máximo 3 por respuesta). Los archivos de cada producto aparecen al buscarlo."
+                . ($general->isNotEmpty() ? "
+Archivos generales:
+" . $general->take(self::GENERAL_FILES)->map->toPromptLine()->implode("\n") : '');
         }
 
         $knowledge = $profile->knowledgeQuery()->orderBy('sort')->get();
         if ($knowledge->isNotEmpty()) {
-            $p[] = "INFORMACIÓN ADICIONAL:\n" . $knowledge->map(fn ($k) => "## {$k->title}\n{$k->content}")->implode("\n\n");
+            $chars = $knowledge->sum(fn ($k) => mb_strlen($k->title . $k->content));
+            $p[] = $chars <= self::INLINE_KNOWLEDGE_CHARS
+                ? "INFORMACIÓN ADICIONAL:\n" . $knowledge->map(fn ($k) => "## {$k->title}\n{$k->content}")->implode("\n\n")
+                : "INFORMACIÓN ADICIONAL (no está en este mensaje; léela con leer_info cuando el tema salga en la conversación):\n"
+                    . $knowledge->map(fn ($k) => "- [Info {$k->id}] {$k->title}")->implode("\n");
         }
 
-        $p[] = 'Fecha y hora actual: ' . now()->locale('es')->isoFormat('dddd D [de] MMMM [de] YYYY, HH:mm') . '. Úsala para interpretar fechas como "mañana" o "el próximo sábado".';
+        if ($summary) {
+            $p[] = "RESUMEN DE LA CONVERSACIÓN ANTERIOR (los mensajes más recientes vienen a continuación):\n{$summary}";
+        }
+
+        $p[] = 'Fecha actual: ' . now()->locale('es')->isoFormat('dddd D [de] MMMM [de] YYYY, HH:mm') . '. Úsala para interpretar fechas como "mañana" o "el próximo sábado".';
 
         if ($lead) {
             $known = array_filter(array_merge(
@@ -119,5 +131,29 @@ TXT;
         }
 
         return implode("\n\n", $p);
+    }
+
+    private function catalogSection(BotProfile $profile): string
+    {
+        $total = $profile->catalogQuery()->count();
+        if ($total === 0) {
+            return 'CATÁLOGO: aún no hay ítems cargados. Si preguntan precios, indica que un asesor les enviará la información.';
+        }
+
+        if ($total <= self::INLINE_CATALOG_ITEMS) {
+            $lines = $profile->catalogQuery()->with(['files' => fn ($f) => $f->where('active', true)])
+                ->orderBy('sort')->orderBy('name')->get()
+                ->map(fn ($item) => $item->toPromptLine() . ($item->files->isNotEmpty()
+                    ? "\n  Archivos: " . $item->files->map(fn ($f) => "[Archivo {$f->id}] {$f->title}")->implode(', ')
+                    : ''))
+                ->implode("\n");
+            if (mb_strlen($lines) <= self::INLINE_CATALOG_CHARS) {
+                return "CATÁLOGO ({$total} ítems):\n{$lines}";
+            }
+        }
+
+        return "CATÁLOGO: {$total} ítems. NO está en este mensaje: antes de dar precios, características o disponibilidad usa buscar_catalogo "
+            . "(con palabras clave, categoría o etiqueta). Si el cliente se interesa en un ítem concreto y necesitas más detalle, usa ver_item.\n"
+            . $this->catalog->index($profile);
     }
 }

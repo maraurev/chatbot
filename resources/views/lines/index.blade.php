@@ -30,7 +30,7 @@
                 <div>Perfil: <strong>{{ $line->profile?->name ?? '— sin perfil —' }}</strong> · Bot {{ $line->bot_active ? 'encendido' : 'apagado' }}</div>
                 <div>Asesores: {{ $line->users->pluck('name')->implode(', ') ?: 'ninguno' }}</div>
                 <div>Leads: {{ $line->leads_count }}</div>
-                <div>IA este mes: {{ number_format($u->requests ?? 0) }} respuestas · {{ number_format($u->tokens ?? 0) }} tokens</div>
+                <div>IA este mes: {{ number_format($u->requests ?? 0) }} respuestas · {{ number_format($u->tokens ?? 0) }} tokens @if (($u->requests ?? 0) > 0)· {{ number_format($u->tokens / $u->requests) }} por llamada @endif</div>
             </div>
             <div class="flex justify-between items-center text-xs mt-4 pt-3 border-t">
                 <a href="{{ route('lines.edit', $line) }}" class="link">Editar</a>

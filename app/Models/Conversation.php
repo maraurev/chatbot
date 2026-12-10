@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Conversation extends Model
 {
-    protected $fillable = ['contact_id', 'whatsapp_line_id', 'assigned_user_id', 'bot_active', 'last_message_at', 'last_inbound_at'];
+    protected $fillable = ['contact_id', 'whatsapp_line_id', 'assigned_user_id', 'bot_active', 'last_message_at', 'last_inbound_at', 'summary', 'summary_until_id'];
 
     protected $casts = [
         'bot_active' => 'boolean',

@@ -10,7 +10,7 @@ class CatalogItemController extends Controller
 {
     public function index(Request $request)
     {
-        $items = CatalogItem::withCount('files')->when($request->q, fn ($q, $t) => $q->where('name', 'like', "%{$t}%")->orWhere('category', 'like', "%{$t}%"))
+        $items = CatalogItem::with('tags')->withCount('files')->when($request->q, fn ($q, $t) => $q->where('search_text', 'like', '%' . CatalogItem::normalize($t) . '%'))
             ->orderBy('category')->orderBy('sort')->orderBy('name')->paginate(30)->withQueryString();
 
         return view('catalog.index', [
@@ -27,6 +27,7 @@ class CatalogItemController extends Controller
     public function store(Request $request)
     {
         $item = CatalogItem::create($this->validated($request));
+        $item->syncTags($request->input('tags'));
         return redirect()->route('catalog.edit', $item)->with('ok', 'Ítem creado. Si quieres, adjúntale una ficha técnica, fotos o un itinerario abajo.');
     }
 
@@ -38,6 +39,7 @@ class CatalogItemController extends Controller
     public function update(Request $request, CatalogItem $item)
     {
         $item->update($this->validated($request));
+        $item->syncTags($request->input('tags'));
         return redirect()->route('catalog.index')->with('ok', 'Ítem actualizado.');
     }
 
@@ -58,6 +60,7 @@ class CatalogItemController extends Controller
             'price_unit' => ['nullable', 'string', 'max:100'],
             'availability' => ['nullable', 'string', 'max:100'],
             'sort' => ['nullable', 'integer'],
+            'tags' => ['nullable', 'string', 'max:500'],
             'attr_keys' => ['nullable', 'array'],
             'attr_values' => ['nullable', 'array'],
         ]);
@@ -70,7 +73,7 @@ class CatalogItemController extends Controller
             }
         }
 
-        unset($data['attr_keys'], $data['attr_values']);
+        unset($data['attr_keys'], $data['attr_values'], $data['tags']);
         $data['specs'] = $attributes;
         $data['active'] = $request->boolean('active');
         $data['sort'] = $data['sort'] ?? 0;

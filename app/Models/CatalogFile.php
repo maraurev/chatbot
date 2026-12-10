@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Support\Media;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /** Archivo que el bot puede enviar: ficha técnica, itinerario, brochure, lista de precios... */
 class CatalogFile extends Model
@@ -16,6 +17,11 @@ class CatalogFile extends Model
     public function item(): BelongsTo
     {
         return $this->belongsTo(CatalogItem::class, 'catalog_item_id');
+    }
+
+    public function tags(): BelongsToMany
+    {
+        return $this->belongsToMany(Tag::class)->orderBy('name');
     }
 
     public function kind(): string

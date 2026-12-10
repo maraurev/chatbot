@@ -22,6 +22,10 @@
         </div>
     </div>
     <div>
+        <label class="label">Etiquetas</label>
+        <input name="tags" value="{{ old('tags', $item->exists ? $item->tags->pluck('name')->implode(', ') : '') }}" class="w-full border rounded-lg px-3 py-2" placeholder="Separadas por coma. Ej. 20 toneladas, con operador, oferta">
+    </div>
+    <div>
         <label class="label">Descripción</label>
         <textarea name="description" rows="3" class="w-full border rounded-lg px-3 py-2" placeholder="Lo que el bot debe saber para recomendarlo">{{ old('description', $item->description) }}</textarea>
     </div>
