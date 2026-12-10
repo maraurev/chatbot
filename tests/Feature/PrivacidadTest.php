@@ -10,14 +10,15 @@ class PrivacidadTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_la_politica_de_privacidad_es_publica_y_usa_los_datos_de_la_empresa(): void
+    public function test_la_politica_es_publica_y_es_de_la_plataforma_no_de_la_empresa(): void
     {
-        Setting::setMany(['company_name' => 'PDMaquinaria', 'company_email' => 'ventas@pdmaquinaria.pe']);
+        Setting::setMany(['company_name' => 'PDMaquinaria']);
 
         $this->get('/privacidad')->assertOk()
             ->assertSee('Política de privacidad')
-            ->assertSee('PDMaquinaria')
-            ->assertSee('ventas@pdmaquinaria.pe')
-            ->assertSee('Eliminar mis datos');
+            ->assertSee('AndeanBot E.I.R.L.')
+            ->assertSee('admin@andeanbot.com')
+            ->assertSee('Eliminar mis datos')
+            ->assertDontSee('PDMaquinaria');
     }
 }
