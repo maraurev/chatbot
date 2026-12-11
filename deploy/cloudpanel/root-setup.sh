@@ -58,7 +58,10 @@ cat > /usr/local/bin/andeanbot-backup <<BK
 #!/usr/bin/env bash
 set -euo pipefail
 DEST=/var/backups/andeanbot; STAMP=\$(date +%F); mkdir -p "\$DEST"
-mysqldump --defaults-extra-file=/root/.andeanbot-my.cnf --single-transaction --quick --no-tablespaces ${DB_NAME} | gzip > "\$DEST/${DB_NAME}-\$STAMP.sql.gz"
+# Todas las bases de AndeanBot: la central y la de cada empresa
+for db in \$(mysql --defaults-extra-file=/root/.andeanbot-my.cnf -N -e "SHOW DATABASES LIKE 'andeanbot%'"); do
+  mysqldump --defaults-extra-file=/root/.andeanbot-my.cnf --single-transaction --quick --no-tablespaces "\$db" | gzip > "\$DEST/\$db-\$STAMP.sql.gz"
+done
 tar -czf "\$DEST/archivos-\$STAMP.tar.gz" -C ${APP_DIR}/storage/app private 2>/dev/null || true
 find "\$DEST" -type f -mtime +14 -delete
 BK

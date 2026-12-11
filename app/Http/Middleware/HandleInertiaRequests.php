@@ -15,6 +15,21 @@ class HandleInertiaRequests extends Middleware
 
     public function share(Request $request): array
     {
+        // Panel de AndeanBot (dominio principal): sin datos de ninguna empresa
+        if (app(\App\Tenancy\Tenancy::class)->isCentral()) {
+            $admin = auth('platform')->user();
+
+            return [
+                ...parent::share($request),
+                'platform' => config('andeanbot.name'),
+                'company' => config('andeanbot.name'),
+                'auth' => null,
+                'admin' => $admin ? $admin->only('name', 'email') : null,
+                'statuses' => [],
+                'flash' => fn () => $this->flash($request),
+            ];
+        }
+
         $user = $request->user();
 
         return [
@@ -36,11 +51,16 @@ class HandleInertiaRequests extends Middleware
                     ->orWhere(fn ($p) => $p->whereNull('assigned_user_id')->whereIn('status', ['nuevo', 'en_proceso'])))->count()
                 : 0,
             'statuses' => fn () => \App\Support\Present::statuses(),
-            'flash' => fn () => [
-                'ok' => $request->session()->get('ok'),
-                'error' => $request->session()->get('error'),
-                'id' => $request->session()->get('ok') || $request->session()->get('error') ? uniqid() : null,
-            ],
+            'flash' => fn () => $this->flash($request),
+        ];
+    }
+
+    private function flash(Request $request): array
+    {
+        return [
+            'ok' => $request->session()->get('ok'),
+            'error' => $request->session()->get('error'),
+            'id' => $request->session()->get('ok') || $request->session()->get('error') ? uniqid() : null,
         ];
     }
 }

@@ -14,6 +14,7 @@ use App\Http\Controllers\LineController;
 use App\Http\Controllers\MediaController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\Platform\PlatformController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SimulatorController;
 use App\Http\Controllers\UserController;
@@ -136,5 +137,19 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::delete('/usuarios/{user}/doble-factor', [UserController::class, 'resetTwoFactor'])->name('users.two-factor');
         Route::resource('usuarios', UserController::class)->only(['index', 'store', 'update', 'destroy'])
             ->parameters(['usuarios' => 'user'])->names('users');
+    });
+});
+
+// Panel de AndeanBot (solo con la multiempresa activa, en el dominio principal)
+Route::prefix('admin')->name('platform.')->middleware(\App\Http\Middleware\EnsureCentral::class)->group(function () {
+    Route::middleware('guest:platform')->group(function () {
+        Route::get('/login', [PlatformController::class, 'showLogin'])->name('login');
+        Route::post('/login', [PlatformController::class, 'login'])->middleware('throttle:10,1');
+    });
+    Route::middleware('auth:platform')->group(function () {
+        Route::get('/', [PlatformController::class, 'index'])->name('index');
+        Route::post('/empresas', [PlatformController::class, 'store'])->name('tenants.store');
+        Route::post('/empresas/{tenant}/estado', [PlatformController::class, 'toggle'])->name('tenants.toggle');
+        Route::post('/logout', [PlatformController::class, 'logout'])->name('logout');
     });
 });

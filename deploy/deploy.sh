@@ -13,7 +13,7 @@ trap 'php artisan up' EXIT
 git fetch --quiet origin "$BRANCH"
 git reset --hard "origin/$BRANCH"
 composer install --no-dev --optimize-autoloader --no-interaction --quiet
-php artisan migrate --force
+php artisan app:migrate          # una empresa: migrate; multiempresa: base central y todas las empresas
 php artisan optimize:clear >/dev/null
 php artisan optimize
 php artisan queue:restart          # los procesos de la cola terminan lo que hacen y toman el código nuevo

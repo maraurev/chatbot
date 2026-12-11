@@ -61,6 +61,25 @@ Panel para atender clientes por WhatsApp con IA, con varias líneas (números), 
 - Los archivos se guardan en `storage/app/private/media` (no son públicos: solo los ve quien puede ver la conversación). **Inclúyelos en tus copias de seguridad.**
 - Con Gemini, el audio se envía a su API nativa (acepta el `audio/ogg` de WhatsApp tal cual); con otros proveedores se usa el formato `input_audio` de OpenAI.
 
+## Multiempresa (un código, una base por empresa, un subdominio por empresa)
+- Se activa con `TENANCY_ENABLED=true` y `CENTRAL_DOMAIN=andeanbot.tech`. Sin eso, el sistema funciona como una sola empresa (así corren los tests y la instalación local).
+- **Dominio principal** (`andeanbot.tech/admin`): panel de AndeanBot para crear y suspender empresas y ver su consumo de IA. Se entra con `php artisan platform:admin tu@correo.com`.
+- **Cada empresa** entra por `<subdominio>.andeanbot.tech`, con su propia base `andeanbot_<subdominio>`, sus usuarios, sesiones, caché y archivos (`storage/app/private/tenants/<subdominio>`). El webhook de su app de Meta es `https://<subdominio>.andeanbot.tech/webhook/whatsapp`.
+- La cola es una sola (base central) y cada trabajo se ejecuta con la base de su empresa.
+- Comandos: `tenants:create`, `tenants:migrate`, `platform:admin`, `app:migrate` (lo usa `deploy.sh`).
+- Local: `http://localhost:8000/admin` y `http://<subdominio>.localhost:8000` (Chrome resuelve `*.localhost` solo).
+
+### Pasar el servidor a multiempresa (CloudPanel)
+1. **Root**: permitir que el usuario de MySQL del sitio cree las bases `andeanbot_*`. Credenciales de MySQL root con `clpctl db:show:master-credentials`, y luego:
+   ```sql
+   GRANT ALL PRIVILEGES ON `andeanbot\_%`.* TO 'andeanbot'@'localhost';
+   FLUSH PRIVILEGES;
+   ```
+2. **Usuario del sitio**: `bash deploy/cloudpanel/enable-multiempresa.sh tu@correo.com pdmaquinaria "PDMaquinaria"` (la base actual pasa a ser esa empresa, con sus datos).
+3. **CloudPanel → Vhost**: en `server_name` agregar `*.andeanbot.tech`. **DNS**: registro `A` `*` → IP del VPS.
+4. **Certificado**: en SSL/TLS, emitir el de Let's Encrypt incluyendo cada subdominio (`pdmaquinaria.andeanbot.tech`, …). Se repite al crear cada empresa.
+5. **Root**: volver a correr `root-setup.sh` para que las copias incluyan todas las bases.
+
 ## Producción con CloudPanel (Hostinger)
 1. En CloudPanel: **Add Site → Create a PHP Site**, plantilla **Laravel**, PHP **8.3**, dominio, usuario del sitio. Crear la base de datos en **Databases**. Certificado en **SSL/TLS → Let's Encrypt**.
 2. En **Settings → PHP Settings** del sitio: `upload_max_filesize 32M`, `post_max_size 34M`, `memory_limit 256M`, `max_execution_time 120`. En **Vhost**: `client_max_body_size 40M;`.

@@ -13,8 +13,11 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         // Meta envía el webhook sin token CSRF
         $middleware->validateCsrfTokens(except: ['webhook/whatsapp']);
-        $middleware->redirectGuestsTo('/login');
-        $middleware->redirectUsersTo('/');
+        // Multiempresa: la empresa se elige por el subdominio antes que la sesión
+        $middleware->prepend(\App\Http\Middleware\IdentifyTenant::class);
+
+        $middleware->redirectGuestsTo(fn ($request) => $request->is('admin', 'admin/*') ? '/admin/login' : '/login');
+        $middleware->redirectUsersTo(fn ($request) => $request->is('admin', 'admin/*') ? '/admin' : '/');
 
         $middleware->web(append: [
             \App\Http\Middleware\HandleInertiaRequests::class,
