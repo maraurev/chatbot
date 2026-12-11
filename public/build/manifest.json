@@ -1,21 +1,21 @@
 {
-  "_Chat-ChIUZkO_.js": {
-    "file": "assets/Chat-ChIUZkO_.js",
+  "_Chat-BhDaI7Ow.js": {
+    "file": "assets/Chat-BhDaI7Ow.js",
     "name": "Chat",
     "imports": [
       "resources/js/app.jsx"
     ]
   },
-  "_ConversationList-DB-suMb6.js": {
-    "file": "assets/ConversationList-DB-suMb6.js",
+  "_ConversationList-wgxeLmze.js": {
+    "file": "assets/ConversationList-wgxeLmze.js",
     "name": "ConversationList",
     "imports": [
       "resources/js/app.jsx"
     ]
   },
-  "_Logo-BmhjQUMd.js": {
-    "file": "assets/Logo-BmhjQUMd.js",
-    "name": "Logo",
+  "_SaveBar-N2AhbcVB.js": {
+    "file": "assets/SaveBar-N2AhbcVB.js",
+    "name": "SaveBar",
     "imports": [
       "resources/js/app.jsx"
     ]
@@ -24,15 +24,15 @@
     "file": "assets/http-CMMVMHzb.js",
     "name": "http"
   },
-  "_lead-D0YQ_-TM.js": {
-    "file": "assets/lead-D0YQ_-TM.js",
+  "_lead-CCx-JOc2.js": {
+    "file": "assets/lead-CCx-JOc2.js",
     "name": "lead",
     "imports": [
       "resources/js/app.jsx"
     ]
   },
   "resources/js/app.jsx": {
-    "file": "assets/app-DvtCD3jh.js",
+    "file": "assets/app-BOe4joID.js",
     "name": "app",
     "src": "resources/js/app.jsx",
     "isEntry": true,
@@ -55,21 +55,20 @@
       "resources/js/pages/Users/Index.jsx"
     ],
     "css": [
-      "assets/app-DBrH5Odn.css"
+      "assets/app-Do3280cf.css"
     ]
   },
   "resources/js/pages/Auth/Login.jsx": {
-    "file": "assets/Login-DjIYAecG.js",
+    "file": "assets/Login-D3YWl0gq.js",
     "name": "Login",
     "src": "resources/js/pages/Auth/Login.jsx",
     "isDynamicEntry": true,
     "imports": [
-      "resources/js/app.jsx",
-      "_Logo-BmhjQUMd.js"
+      "resources/js/app.jsx"
     ]
   },
   "resources/js/pages/Catalog/Index.jsx": {
-    "file": "assets/Index-CNHUVyUq.js",
+    "file": "assets/Index-BOfFbTgJ.js",
     "name": "Index",
     "src": "resources/js/pages/Catalog/Index.jsx",
     "isDynamicEntry": true,
@@ -78,39 +77,39 @@
     ]
   },
   "resources/js/pages/Conversations/Index.jsx": {
-    "file": "assets/Index-DasuoTTQ.js",
+    "file": "assets/Index-hYquWY8g.js",
     "name": "Index",
     "src": "resources/js/pages/Conversations/Index.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
-      "_ConversationList-DB-suMb6.js"
+      "_ConversationList-wgxeLmze.js"
     ]
   },
   "resources/js/pages/Conversations/Show.jsx": {
-    "file": "assets/Show-BsHFIS9F.js",
+    "file": "assets/Show-smpRuHYm.js",
     "name": "Show",
     "src": "resources/js/pages/Conversations/Show.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
-      "_Chat-ChIUZkO_.js",
-      "_ConversationList-DB-suMb6.js",
-      "_lead-D0YQ_-TM.js"
+      "_Chat-BhDaI7Ow.js",
+      "_ConversationList-wgxeLmze.js",
+      "_lead-CCx-JOc2.js"
     ]
   },
   "resources/js/pages/Dashboard.jsx": {
-    "file": "assets/Dashboard-BdIxH-6w.js",
+    "file": "assets/Dashboard-C_2MaHxc.js",
     "name": "Dashboard",
     "src": "resources/js/pages/Dashboard.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
-      "_lead-D0YQ_-TM.js"
+      "_lead-CCx-JOc2.js"
     ]
   },
   "resources/js/pages/Knowledge/Index.jsx": {
-    "file": "assets/Index-BLBEUL2q.js",
+    "file": "assets/Index-Tn5OcfmF.js",
     "name": "Index",
     "src": "resources/js/pages/Knowledge/Index.jsx",
     "isDynamicEntry": true,
@@ -119,38 +118,38 @@
     ]
   },
   "resources/js/pages/Leads/Index.jsx": {
-    "file": "assets/Index-Ym_xXkMB.js",
+    "file": "assets/Index-6bMeCAEg.js",
     "name": "Index",
     "src": "resources/js/pages/Leads/Index.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
-      "_lead-D0YQ_-TM.js"
+      "_lead-CCx-JOc2.js"
     ]
   },
   "resources/js/pages/Leads/Show.jsx": {
-    "file": "assets/Show-mT1IfBkd.js",
+    "file": "assets/Show-CyRqyWWL.js",
     "name": "Show",
     "src": "resources/js/pages/Leads/Show.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
-      "_Chat-ChIUZkO_.js",
-      "_lead-D0YQ_-TM.js"
+      "_Chat-BhDaI7Ow.js",
+      "_lead-CCx-JOc2.js",
+      "_SaveBar-N2AhbcVB.js"
     ]
   },
   "resources/js/pages/Legal/Privacy.jsx": {
-    "file": "assets/Privacy-DKgmKng3.js",
+    "file": "assets/Privacy-DN0_Q66s.js",
     "name": "Privacy",
     "src": "resources/js/pages/Legal/Privacy.jsx",
     "isDynamicEntry": true,
     "imports": [
-      "resources/js/app.jsx",
-      "_Logo-BmhjQUMd.js"
+      "resources/js/app.jsx"
     ]
   },
   "resources/js/pages/Lines/Index.jsx": {
-    "file": "assets/Index-7DzTvHUP.js",
+    "file": "assets/Index-Bxw4GLH3.js",
     "name": "Index",
     "src": "resources/js/pages/Lines/Index.jsx",
     "isDynamicEntry": true,
@@ -159,7 +158,7 @@
     ]
   },
   "resources/js/pages/Profile/Edit.jsx": {
-    "file": "assets/Edit-BEl5UVru.js",
+    "file": "assets/Edit-DVYNraPp.js",
     "name": "Edit",
     "src": "resources/js/pages/Profile/Edit.jsx",
     "isDynamicEntry": true,
@@ -168,17 +167,18 @@
     ]
   },
   "resources/js/pages/Profiles/Edit.jsx": {
-    "file": "assets/Edit-VSzGY_Ar.js",
+    "file": "assets/Edit-CobWSspz.js",
     "name": "Edit",
     "src": "resources/js/pages/Profiles/Edit.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
+      "_SaveBar-N2AhbcVB.js",
       "resources/js/pages/Profiles/Index.jsx"
     ]
   },
   "resources/js/pages/Profiles/Index.jsx": {
-    "file": "assets/Index-DvN-TAW0.js",
+    "file": "assets/Index-Cr0IWGZq.js",
     "name": "Index",
     "src": "resources/js/pages/Profiles/Index.jsx",
     "isDynamicEntry": true,
@@ -187,17 +187,18 @@
     ]
   },
   "resources/js/pages/Settings.jsx": {
-    "file": "assets/Settings-DpvLswPy.js",
+    "file": "assets/Settings-D_AmhcCA.js",
     "name": "Settings",
     "src": "resources/js/pages/Settings.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
+      "_SaveBar-N2AhbcVB.js",
       "_http-CMMVMHzb.js"
     ]
   },
   "resources/js/pages/Simulator.jsx": {
-    "file": "assets/Simulator-0rrpNV-r.js",
+    "file": "assets/Simulator-BBtbyJpx.js",
     "name": "Simulator",
     "src": "resources/js/pages/Simulator.jsx",
     "isDynamicEntry": true,
@@ -207,7 +208,7 @@
     ]
   },
   "resources/js/pages/Users/Index.jsx": {
-    "file": "assets/Index-DCsYaT-u.js",
+    "file": "assets/Index-C6fSloAv.js",
     "name": "Index",
     "src": "resources/js/pages/Users/Index.jsx",
     "isDynamicEntry": true,

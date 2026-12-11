@@ -2,6 +2,7 @@ import { Head, Link, router, useForm, usePage, usePoll } from '@inertiajs/react'
 import { useState } from 'react';
 import ChatThread from '../../components/Chat';
 import { StatusChip, takeLead } from '../../components/lead';
+import SaveBar from '../../components/SaveBar';
 import { Button, Card, Chip, cx, Field, Input, Modal, Page } from '../../components/ui';
 import { route } from '../../lib/route';
 
@@ -16,7 +17,8 @@ export default function LeadShow({ lead, conversation, fields, otherData, canMan
         data: { ...Object.fromEntries(fields.map((f) => [f.key, lead.data[f.key] ?? ''])), ...otherData },
     });
     const setData = (k, v) => form.setData('data', { ...form.data.data, [k]: v });
-    const save = (e) => { e.preventDefault(); form.put(route('leads.update', lead.id), { preserveScroll: true }); };
+    const submit = (onSuccess) => form.put(route('leads.update', lead.id), { preserveScroll: true, onSuccess });
+    const save = (e) => { e.preventDefault(); submit(() => form.setDefaults()); };
     const title = lead.name || `Lead #${lead.id}`;
     const phone = (lead.phone ?? '').replace(/\D/g, '');
 
@@ -84,10 +86,7 @@ export default function LeadShow({ lead, conversation, fields, otherData, canMan
                             )}
                             <Input form={form} name="summary" as="textarea" rows={3} label="Resumen" hint="Lo escribe la IA; puedes corregirlo." />
                             <Input form={form} name="notes" as="textarea" rows={4} label="Notas internas" hint="Solo las ve tu equipo." />
-                            <div className="flex items-center gap-3">
-                                <Button type="submit" loading={form.processing} disabled={!form.isDirty}>Guardar cambios</Button>
-                                <span className="text-xs text-muted">Actualizado {lead.updated}</span>
-                            </div>
+                            <p className="text-xs text-muted">Actualizado {lead.updated}. Los cambios se guardan con la barra que aparece abajo.</p>
                         </fieldset>
                     </form>
                 </Card>
@@ -103,6 +102,8 @@ export default function LeadShow({ lead, conversation, fields, otherData, canMan
                     {auth.isAdmin && <div className="text-right"><button type="button" onClick={() => setConfirm(true)} className="text-sm font-medium text-danger hover:underline">Eliminar lead</button></div>}
                 </div>
             </div>
+
+            {canManage && <SaveBar form={form} submit={submit} label="Cambios sin guardar en el lead" />}
 
             <Modal open={confirm} onClose={() => setConfirm(false)} title="Eliminar lead" size="sm"
                    footer={<><Button variant="quiet" onClick={() => setConfirm(false)}>Cancelar</Button><Button variant="danger" onClick={() => router.delete(route('leads.destroy', lead.id))}>Eliminar</Button></>}>
