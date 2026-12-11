@@ -13,6 +13,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         // Meta envía el webhook sin token CSRF
         $middleware->validateCsrfTokens(except: ['webhook/whatsapp']);
+        // Detrás de Cloudflare y Nginx: usar la IP real del visitante (límite de intentos de login por persona, no global)
+        $middleware->trustProxies(at: '*');
+
         // Multiempresa: la empresa se elige por el subdominio antes que la sesión
         $middleware->prepend(\App\Http\Middleware\IdentifyTenant::class);
 
