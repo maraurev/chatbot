@@ -1,4 +1,5 @@
 import { Head } from '@inertiajs/react';
+import Logo from '../../components/Logo';
 
 /** Política de privacidad de la plataforma (pública, la pide Meta para publicar cada app). */
 export default function Privacy({ platform: p, updated }) {
@@ -6,10 +7,7 @@ export default function Privacy({ platform: p, updated }) {
     return (
         <main className="max-w-2xl mx-auto px-5 py-12 sm:py-16 text-[15px] leading-relaxed">
             <Head title="Política de privacidad" />
-            <div className="flex items-center gap-3 mb-10">
-                <div className="w-10 h-10 rounded-control bg-brand text-brand-ink grid place-items-center font-extrabold">AB</div>
-                <div className="font-bold text-lg">{p.name}</div>
-            </div>
+            <Logo name={p.name} className="mb-10 [--logo-eye:rgb(var(--canvas))]" />
 
             <h1 className="text-3xl font-extrabold mb-2">Política de privacidad</h1>
             <p className="text-muted mb-10">Última actualización: {updated}</p>
