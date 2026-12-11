@@ -21,7 +21,7 @@ export DEBIAN_FRONTEND=noninteractive
 echo "==> Sistema al día y zona horaria de Lima"
 apt-get update -q && apt-get upgrade -yq
 timedatectl set-timezone America/Lima
-apt-get install -yq software-properties-common curl git unzip ufw fail2ban unattended-upgrades
+apt-get install -yq software-properties-common curl git unzip ufw fail2ban unattended-upgrades ffmpeg
 
 echo "==> Swap de 2 GB (evita caídas por memoria en picos de composer o de la cola)"
 if ! swapon --show | grep -q /swapfile; then

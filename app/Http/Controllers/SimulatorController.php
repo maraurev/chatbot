@@ -66,7 +66,8 @@ class SimulatorController extends Controller
     public function send(Request $request, ChatbotService $bot, MediaProcessor $media)
     {
         $data = $request->validate([
-            'message' => ['nullable', 'required_without:file', 'string', 'max:2000'],
+            'message' => ['nullable', 'required_without_all:file,voice', 'string', 'max:2000'],
+            'voice' => ['nullable', 'file', 'max:16384'],
             'file' => ['nullable', 'file', 'mimes:' . Media::EXTENSIONS, 'max:' . Media::MAX_KB],
         ]);
 
@@ -76,9 +77,18 @@ class SimulatorController extends Controller
         $conversation = $bot->conversationFor($this->phone($request), 'Cliente de prueba', $line, 'simulador', $request->user()->id);
 
         $incoming = null;
-        if ($request->hasFile('file')) {
+        $upload = $request->file('file');
+        if ($request->hasFile('voice')) {
+            // Nota de voz grabada en el simulador: se convierte igual que en WhatsApp real (OGG/Opus)
+            try {
+                $upload = app(\App\Services\VoiceNote::class)->prepare($request->file('voice'));
+            } catch (\RuntimeException $e) {
+                return response()->json(['ok' => false, 'error' => $e->getMessage()], 422);
+            }
+        }
+        if ($upload) {
             // El cliente de prueba "envía" una nota de voz, imagen o documento
-            $incoming = $media->fromUpload($conversation, $request->file('file'), 'in', 'cliente', $data['message'] ?? null);
+            $incoming = $media->fromUpload($conversation, $upload, 'in', 'cliente', $data['message'] ?? null);
             $media->understand($incoming, $line->id);
             $incoming->refresh();
         } else {

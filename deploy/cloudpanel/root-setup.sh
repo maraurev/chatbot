@@ -14,7 +14,7 @@ SITE_USER="${1:?Falta el usuario del sitio}"; APP_DIR="${2:?Falta la carpeta del
 export DEBIAN_FRONTEND=noninteractive
 
 apt-get update -q
-apt-get install -yq supervisor fail2ban
+apt-get install -yq supervisor fail2ban ffmpeg  # ffmpeg: notas de voz
 systemctl enable --now supervisor fail2ban
 
 if ! swapon --show | grep -q /swapfile; then

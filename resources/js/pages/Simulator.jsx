@@ -2,6 +2,7 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon';
 import { Button, Card, Page } from '../components/ui';
+import { MicButton, RecorderBar, useVoiceRecorder } from '../components/VoiceRecorder';
 import { postJson } from '../lib/http';
 import { route } from '../lib/route';
 
@@ -22,6 +23,7 @@ export default function Simulator({ line, lines, history, lead: initialLead, bot
     const [error, setError] = useState('');
     const box = useRef(null);
     const fileRef = useRef(null);
+    const voice = useVoiceRecorder();
 
     useEffect(() => { setMessages(history); setLead(initialLead); setBotActive(initialBot); }, [line?.id, history.length]);
     useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }, [messages, loading]);
@@ -38,18 +40,23 @@ export default function Simulator({ line, lines, history, lead: initialLead, bot
 
     const clearFile = () => { setFile(null); if (fileRef.current) fileRef.current.value = ''; };
 
-    const send = async (e) => {
-        e.preventDefault();
-        const body = text.trim();
-        if (!body && !file) return;
+    const send = async (e, voiceFile = null) => {
+        e?.preventDefault();
+        const body = voiceFile ? '' : text.trim();
+        if (!body && !file && !voiceFile) return;
         const form = new FormData();
         form.append('linea', line.id);
         if (body) form.append('message', body);
-        if (file) form.append('file', file);
+        if (voiceFile) form.append('voice', voiceFile);
+        else if (file) form.append('file', file);
 
-        const pending = { id: 'p' + Date.now(), dir: 'in', type: file ? 'document' : 'text', body: file ? (body ? body + '\n' : '') + file.name : body, url: null, pending: !!file };
+        const pending = voiceFile
+            ? { id: 'p' + Date.now(), dir: 'in', type: 'audio', body: '', url: null, pending: true }
+            : { id: 'p' + Date.now(), dir: 'in', type: file ? 'document' : 'text', body: file ? (body ? body + '\n' : '') + file.name : body, url: null, pending: !!file };
+        if (voiceFile) voice.discard();
         setMessages((m) => [...m, pending]);
-        setText(''); clearFile(); setLoading(true); setError('');
+        if (!voiceFile) { setText(''); clearFile(); }
+        setLoading(true); setError('');
         try {
             const data = await postJson(route('simulator.send'), form);
             setMessages((m) => [...m.map((x) => (x.id === pending.id && data.incoming ? data.incoming : x)), ...(data.replies ?? [])]);
@@ -88,7 +95,7 @@ export default function Simulator({ line, lines, history, lead: initialLead, bot
                                 <div className={`max-w-[85%] sm:max-w-[75%] rounded-2xl px-3.5 py-2 text-[15px] leading-snug shadow-sm ${m.dir === 'in' ? 'bg-chat-out rounded-tr-sm' : 'bg-chat-in rounded-tl-sm'}`}>
                                     {m.type && m.type !== 'text' && (
                                         <div className="mb-1">
-                                            {!m.url ? <div className="text-xs italic text-muted">enviando archivo…</div>
+                                            {!m.url ? <div className="text-xs italic text-muted">{m.type === 'audio' ? 'enviando nota de voz…' : 'enviando archivo…'}</div>
                                                 : m.type === 'image' || m.type === 'sticker' ? <a href={m.url} target="_blank" rel="noopener"><img src={m.url} alt="" className="rounded max-h-56 max-w-full" /></a>
                                                 : m.type === 'audio' ? <audio controls preload="none" src={m.url} className="max-w-full" />
                                                 : m.type === 'video' ? <video controls preload="none" src={m.url} className="rounded max-h-56 max-w-full" />
@@ -112,13 +119,22 @@ export default function Simulator({ line, lines, history, lead: initialLead, bot
                                 <span>(puedes escribir un texto para acompañarlo)</span>
                             </div>
                         )}
+                        {voice.error && <p className="text-xs text-danger">{voice.error}</p>}
                         <div className="flex gap-2">
-                            <label className="inline-flex items-center rounded-control px-3 py-2 bg-surface border border-line hover:bg-raised cursor-pointer" title="Enviar nota de voz, imagen o documento como cliente">
-                                <Icon name="clip" /><span className="sr-only">Adjuntar archivo</span>
-                                <input ref={fileRef} type="file" className="hidden" accept={accept} onChange={(e) => setFile(e.target.files[0] ?? null)} />
-                            </label>
-                            <input value={text} onChange={(e) => setText(e.target.value)} disabled={loading} placeholder="Escribe como cliente" aria-label="Mensaje" className="flex-1 py-2.5!" autoFocus />
-                            <Button type="submit" className="px-3.5!" disabled={loading || (!text.trim() && !file)} aria-label="Enviar"><Icon name="send" /></Button>
+                            {voice.state !== 'idle' ? (
+                                <RecorderBar voice={voice} onSend={(f) => send(null, f)} sending={loading} />
+                            ) : (
+                                <>
+                                    <label className="inline-flex items-center rounded-control px-3 py-2 bg-surface border border-line hover:bg-raised cursor-pointer" title="Enviar imagen o documento como cliente">
+                                        <Icon name="clip" /><span className="sr-only">Adjuntar archivo</span>
+                                        <input ref={fileRef} type="file" className="hidden" accept={accept} onChange={(e) => setFile(e.target.files[0] ?? null)} />
+                                    </label>
+                                    <input value={text} onChange={(e) => setText(e.target.value)} disabled={loading} placeholder="Escribe como cliente" aria-label="Mensaje" className="flex-1 py-2.5!" autoFocus />
+                                    {!text.trim() && !file
+                                        ? <MicButton voice={voice} disabled={loading} />
+                                        : <Button type="submit" className="px-3.5!" disabled={loading} aria-label="Enviar"><Icon name="send" /></Button>}
+                                </>
+                            )}
                         </div>
                     </form>
                 </Card>

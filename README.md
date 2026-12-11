@@ -63,6 +63,15 @@ Panel para atender clientes por WhatsApp con IA, con varias líneas (números), 
 - Los archivos se guardan en `storage/app/private/media` (no son públicos: solo los ve quien puede ver la conversación). **Inclúyelos en tus copias de seguridad.**
 - Con Gemini, el audio se envía a su API nativa (acepta el `audio/ogg` de WhatsApp tal cual); con otros proveedores se usa el formato `input_audio` de OpenAI.
 
+## Notas de voz
+
+En Conversaciones (y en el Simulador), con la caja de texto vacía aparece el botón de micrófono: grabar → detener → escuchar → enviar. Funciona en laptop y celular (Chrome, Edge, Firefox, Safari de iPhone).
+
+- Cada navegador graba en su formato (WebM, Ogg o MP4). El servidor lo convierte con **ffmpeg** a OGG/Opus mono, que es como WhatsApp muestra una nota de voz. Máximo 5 minutos.
+- El micrófono solo funciona con **https** (o en `localhost`).
+- Servidor: `apt-get install -y ffmpeg` (ya incluido en `root-setup.sh` y `provision.sh`). Windows/XAMPP: `winget install Gyan.FFmpeg` y, si no queda en el PATH, `FFMPEG_PATH=C:\ruta\ffmpeg.exe` en `.env`.
+- Sin ffmpeg, los audios de Firefox o iPhone se envían igual; los de Chrome (WebM) muestran un aviso pidiendo instalarlo.
+
 ## Multiempresa (un código, una base por empresa, un subdominio por empresa)
 - Se activa con `TENANCY_ENABLED=true` y `CENTRAL_DOMAIN=andeanbot.tech`. Sin eso, el sistema funciona como una sola empresa (así corren los tests y la instalación local).
 - **Dominio principal** (`andeanbot.tech/admin`): panel de AndeanBot para crear y suspender empresas y ver su consumo de IA. Se entra con `php artisan platform:admin tu@correo.com`.

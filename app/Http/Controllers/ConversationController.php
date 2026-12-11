@@ -90,15 +90,26 @@ class ConversationController extends Controller
         abort_unless($conversation->canBeSeenBy($user), 403);
 
         $data = $request->validate([
-            'body' => ['nullable', 'required_without:file', 'string', 'max:4096'],
+            'body' => ['nullable', 'required_without_all:file,voice', 'string', 'max:4096'],
             'file' => ['nullable', 'file', 'mimes:' . Media::EXTENSIONS, 'max:' . Media::MAX_KB],
+            // Nota de voz grabada en el navegador (WebM, Ogg o MP4 según el equipo)
+            'voice' => ['nullable', 'file', 'max:16384', 'mimetypes:audio/webm,video/webm,audio/ogg,audio/opus,audio/mp4,video/mp4,audio/x-m4a,audio/aac,audio/mpeg,audio/wav,audio/x-wav,application/octet-stream'],
         ], [
-            'body.required_without' => 'Escribe un mensaje o adjunta un archivo.',
+            'body.required_without_all' => 'Escribe un mensaje, adjunta un archivo o graba una nota de voz.',
+            'voice.max' => 'La nota de voz es demasiado larga (máximo 16 MB).',
+            'voice.mimetypes' => 'No se reconoció el audio grabado.',
             'file.mimes' => 'Formato no permitido. Usa PDF, Word, Excel, PowerPoint, JPG, PNG, MP3, OGG, M4A o MP4.',
             'file.max' => 'El archivo no puede pasar de ' . (Media::MAX_KB / 1024) . ' MB.',
         ]);
 
         $upload = $request->file('file');
+        if ($request->hasFile('voice')) {
+            try {
+                $upload = app(\App\Services\VoiceNote::class)->prepare($request->file('voice'));
+            } catch (\RuntimeException $e) {
+                return back()->with('error', $e->getMessage());
+            }
+        }
         if ($upload && Media::kind($upload->getMimeType()) === 'image' && $upload->getSize() > Media::MAX_IMAGE_BYTES) {
             return back()->with('error', 'WhatsApp no acepta imágenes de más de 5 MB.');
         }

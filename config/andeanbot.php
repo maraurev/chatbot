@@ -12,6 +12,8 @@ return [
 
     // Segundos que espera el bot para juntar mensajes seguidos del cliente antes de responder
     'group_seconds' => (int) env('CHATBOT_GROUP_SECONDS', 4),
+    // Ruta de ffmpeg para convertir las notas de voz (vacío = buscarlo en el PATH)
+    'ffmpeg' => env('FFMPEG_PATH'),
     // API key de respaldo si no se configuró en el panel
     'ai_api_key' => env('AI_API_KEY'),
 ];

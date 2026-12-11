@@ -4,6 +4,7 @@ import ChatThread from '../../components/Chat';
 import ConversationList from '../../components/ConversationList';
 import Icon from '../../components/Icon';
 import { StatusChip } from '../../components/lead';
+import { MicButton, RecorderBar, useVoiceRecorder } from '../../components/VoiceRecorder';
 import { Button, Card, Chip } from '../../components/ui';
 import { Page } from '../../components/ui';
 import { route } from '../../lib/route';
@@ -83,9 +84,10 @@ export default function ConversationShow({ conversation: c, messages, list, lead
 }
 
 function Composer({ c, accept, maxMb, isAdmin }) {
-    const form = useForm({ body: '', file: null });
+    const form = useForm({ body: '', file: null, voice: null });
     const fileRef = useRef(null);
     const textRef = useRef(null);
+    const voice = useVoiceRecorder();
 
     useEffect(() => {
         const el = textRef.current;
@@ -97,6 +99,7 @@ function Composer({ c, accept, maxMb, isAdmin }) {
     const send = (e) => {
         e?.preventDefault();
         if (!form.data.body.trim() && !form.data.file) return;
+        form.transform((d) => ({ body: d.body, file: d.file }));
         form.post(route('conversations.reply', c.id), {
             preserveScroll: true,
             forceFormData: !!form.data.file,
@@ -104,11 +107,24 @@ function Composer({ c, accept, maxMb, isAdmin }) {
         });
     };
 
+    // La nota de voz se envía sola, sin el texto escrito
+    const sendVoice = (file) => {
+        form.transform(() => ({ voice: file }));
+        form.post(route('conversations.reply', c.id), {
+            preserveScroll: true,
+            forceFormData: true,
+            onSuccess: () => voice.discard(),
+        });
+    };
+
+    const empty = !form.data.body.trim() && !form.data.file;
+    const busy = voice.state !== 'idle';
+
     return (
         <form onSubmit={send} className="border-t border-line p-3 space-y-2">
             {c.windowClosed && <p className="rounded-panel border px-4 py-2 text-sm bg-pool-soft border-pool/30">Pasaron más de 24 horas desde el último mensaje del cliente: WhatsApp solo permite enviarle plantillas aprobadas.</p>}
-            {(form.errors.body || form.errors.file) && <p className="text-sm text-danger" role="alert">{form.errors.body || form.errors.file}</p>}
-            {form.data.file && (
+            {(form.errors.body || form.errors.file || form.errors.voice || voice.error) && <p className="text-sm text-danger" role="alert">{form.errors.body || form.errors.file || form.errors.voice || voice.error}</p>}
+            {form.data.file && !busy && (
                 <div className="flex items-center gap-2 text-sm">
                     <Chip><Icon name="clip" className="w-3.5 h-3.5" />{form.data.file.name}</Chip>
                     <button type="button" className="text-muted hover:text-danger text-xs" onClick={() => { form.setData('file', null); fileRef.current.value = ''; }}>Quitar</button>
@@ -116,17 +132,26 @@ function Composer({ c, accept, maxMb, isAdmin }) {
                 </div>
             )}
             <div className="flex items-end gap-2">
-                <label className="inline-flex items-center rounded-control px-3 py-2 bg-surface border border-line hover:bg-raised cursor-pointer" title={`Adjuntar archivo (hasta ${maxMb} MB)`}>
-                    <Icon name="clip" /><span className="sr-only">Adjuntar archivo</span>
-                    <input ref={fileRef} type="file" className="hidden" accept={accept} onChange={(e) => form.setData('file', e.target.files[0] ?? null)} />
-                </label>
-                <textarea ref={textRef} rows={1} value={form.data.body} onChange={(e) => form.setData('body', e.target.value)} placeholder="Escribe un mensaje" aria-label="Mensaje"
-                          className="flex-1 py-2.5! resize-none max-h-40"
-                          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
-                <Button type="submit" className="px-3.5!" loading={form.processing} disabled={!form.data.body.trim() && !form.data.file} aria-label="Enviar"><Icon name="send" /></Button>
+                {busy ? (
+                    <RecorderBar voice={voice} onSend={sendVoice} sending={form.processing} />
+                ) : (
+                    <>
+                        <label className="inline-flex items-center rounded-control px-3 py-2 bg-surface border border-line hover:bg-raised cursor-pointer" title={`Adjuntar archivo (hasta ${maxMb} MB)`}>
+                            <Icon name="clip" /><span className="sr-only">Adjuntar archivo</span>
+                            <input ref={fileRef} type="file" className="hidden" accept={accept} onChange={(e) => form.setData('file', e.target.files[0] ?? null)} />
+                        </label>
+                        <textarea ref={textRef} rows={1} value={form.data.body} onChange={(e) => form.setData('body', e.target.value)} placeholder="Escribe un mensaje" aria-label="Mensaje"
+                                  className="flex-1 py-2.5! resize-none max-h-40"
+                                  onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
+                        {/* Sin texto ni archivo: micrófono. Con texto: enviar (como en WhatsApp) */}
+                        {empty
+                            ? <MicButton voice={voice} disabled={c.windowClosed} />
+                            : <Button type="submit" className="px-3.5!" loading={form.processing} aria-label="Enviar"><Icon name="send" /></Button>}
+                    </>
+                )}
             </div>
             <p className="text-[11px] text-muted">
-                Sale por {c.lineName}, el número al que escribió el cliente. Enter envía, Shift+Enter hace un salto de línea.
+                Sale por {c.lineName}, el número al que escribió el cliente. Enter envía, Shift+Enter hace un salto de línea. Con la caja vacía, el micrófono graba una nota de voz.
                 {c.inPool && !isAdmin && ' Al responder, la conversación pasa a ser tuya.'}
             </p>
         </form>
