@@ -31,6 +31,8 @@ Route::get('/privacidad', [LegalController::class, 'privacy'])->name('privacy');
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+    Route::get('/login/verificar', [AuthController::class, 'showTwoFactor'])->name('two-factor.challenge');
+    Route::post('/login/verificar', [AuthController::class, 'verifyTwoFactor'])->middleware('throttle:5,1');
 });
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
@@ -42,6 +44,11 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/mi-perfil', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/mi-perfil', [ProfileController::class, 'update'])->name('profile.update');
     Route::put('/mi-perfil/password', [ProfileController::class, 'password'])->name('profile.password');
+    Route::post('/mi-perfil/doble-factor', [ProfileController::class, 'twoFactorStart'])->name('two-factor.start');
+    Route::delete('/mi-perfil/doble-factor/activacion', [ProfileController::class, 'twoFactorCancel'])->name('two-factor.cancel');
+    Route::post('/mi-perfil/doble-factor/confirmar', [ProfileController::class, 'twoFactorConfirm'])->middleware('throttle:10,1')->name('two-factor.confirm');
+    Route::post('/mi-perfil/doble-factor/codigos', [ProfileController::class, 'twoFactorCodes'])->name('two-factor.codes');
+    Route::delete('/mi-perfil/doble-factor', [ProfileController::class, 'twoFactorDisable'])->name('two-factor.disable');
 
     // Archivos de las conversaciones (privados: solo quien puede ver la conversación)
     Route::get('/media/{message}', [MediaController::class, 'show'])->name('media.show');
@@ -124,6 +131,9 @@ Route::middleware(['auth', 'active'])->group(function () {
     });
 
     Route::middleware('module:users')->group(function () {
+        Route::post('/usuarios/{user}/desconectar', [UserController::class, 'disconnect'])->name('users.disconnect');
+        Route::post('/usuarios/{user}/bloqueo', [UserController::class, 'block'])->name('users.block');
+        Route::delete('/usuarios/{user}/doble-factor', [UserController::class, 'resetTwoFactor'])->name('users.two-factor');
         Route::resource('usuarios', UserController::class)->only(['index', 'store', 'update', 'destroy'])
             ->parameters(['usuarios' => 'user'])->names('users');
     });
