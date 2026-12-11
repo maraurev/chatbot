@@ -20,6 +20,7 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'company' => fn () => Setting::get('company_name', 'Mi empresa'),
+            'platform' => config('andeanbot.name'),
             'auth' => fn () => $user ? [
                 'id' => $user->id,
                 'name' => $user->name,
