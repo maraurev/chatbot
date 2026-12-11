@@ -83,7 +83,7 @@ class SettingsController extends Controller
         ]);
 
         $base = rtrim($data['base_url'], '/');
-        $key = $data['api_key'] ?: Setting::get('ai_api_key', env('AI_API_KEY'));
+        $key = $data['api_key'] ?: Setting::get('ai_api_key', config('andeanbot.ai_api_key'));
         if (! $key) {
             return response()->json(['ok' => false, 'error' => 'Primero escribe la API key.'], 422);
         }

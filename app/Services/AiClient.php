@@ -19,7 +19,7 @@ class AiClient
 
     public function isConfigured(): bool
     {
-        return (bool) Setting::get('ai_api_key', env('AI_API_KEY')) && (bool) Setting::get('ai_model');
+        return (bool) Setting::get('ai_api_key', config('andeanbot.ai_api_key')) && (bool) Setting::get('ai_model');
     }
 
     /**
@@ -29,7 +29,7 @@ class AiClient
      */
     public function chat(array $messages, array $tools = []): array
     {
-        $apiKey = Setting::get('ai_api_key', env('AI_API_KEY'));
+        $apiKey = Setting::get('ai_api_key', config('andeanbot.ai_api_key'));
         $model = Setting::get('ai_model');
         $baseUrl = rtrim(Setting::get('ai_base_url', 'https://api.openai.com/v1'), '/');
 
@@ -123,7 +123,7 @@ class AiClient
     /** Llamada a la API nativa de Gemini con un archivo en línea. */
     private function geminiNative(string $prompt, string $bytes, string $mime): string
     {
-        $apiKey = Setting::get('ai_api_key', env('AI_API_KEY'));
+        $apiKey = Setting::get('ai_api_key', config('andeanbot.ai_api_key'));
         $model = preg_replace('#^models/#', '', (string) Setting::get('ai_model'));
         $root = preg_replace('#/openai/?$#', '', rtrim((string) Setting::get('ai_base_url'), '/'));
 

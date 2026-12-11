@@ -61,6 +61,14 @@ Panel para atender clientes por WhatsApp con IA, con varias líneas (números), 
 - Los archivos se guardan en `storage/app/private/media` (no son públicos: solo los ve quien puede ver la conversación). **Inclúyelos en tus copias de seguridad.**
 - Con Gemini, el audio se envía a su API nativa (acepta el `audio/ogg` de WhatsApp tal cual); con otros proveedores se usa el formato `input_audio` de OpenAI.
 
+## Producción (VPS con Ubuntu 24.04)
+Todo está en `deploy/`:
+- `provision.sh` prepara un VPS limpio (como root): `bash provision.sh andeanbot.com`. Instala Nginx, PHP 8.3 + OPcache, MySQL 8, Redis (cola y caché), Supervisor (2 procesos de cola), firewall, Fail2ban, swap, copias diarias y el proyecto en `/var/www/andeanbot`. Crea el admin con una contraseña aleatoria que muestra al final.
+- HTTPS: `certbot --nginx -d andeanbot.com -d www.andeanbot.com --redirect`.
+- `deploy.sh` publica la última versión de `main`: `sudo -u deploy bash /var/www/andeanbot/deploy/deploy.sh`.
+- `backup.sh` corre cada día a las 3:30 y guarda 14 días en `/var/backups/andeanbot` (bases de datos y archivos subidos).
+- `env.production` es la plantilla del `.env` de producción.
+
 ## Instalación local (XAMPP)
 
 ```bash

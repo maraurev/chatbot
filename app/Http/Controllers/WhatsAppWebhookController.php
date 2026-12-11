@@ -53,7 +53,7 @@ class WhatsAppWebhookController extends Controller
 
             // Pequeña espera para agrupar mensajes seguidos del cliente
             ProcessIncomingMessage::dispatch($conversation->id, $message->id)
-                ->delay(now()->addSeconds((int) env('CHATBOT_GROUP_SECONDS', 4)));
+                ->delay(now()->addSeconds(config('andeanbot.group_seconds')));
         }
 
         return response()->json(['ok' => true]);
