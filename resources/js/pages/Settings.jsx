@@ -1,6 +1,7 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import Icon from '../components/Icon';
+import SaveBar from '../components/SaveBar';
 import { Button, Card, cx, Input, Page, Segmented, Toggle } from '../components/ui';
 import { postJson } from '../lib/http';
 import { route } from '../lib/route';
@@ -20,21 +21,28 @@ export default function Settings({ values, secretsSet, webhookUrl, tab: initialT
         <Page title="Configuración">
             <Head title="Configuración" />
             <div className="mb-6 overflow-x-auto scroll-thin"><Segmented value={tab} onChange={change} options={TABS} /></div>
-            {tab === 'empresa' && <Company values={values} />}
-            {tab === 'bot' && <Bot values={values} />}
-            {tab === 'ia' && <Ai values={values} hasKey={secretsSet.ai_api_key} />}
-            {tab === 'whatsapp' && <WhatsApp values={values} hasSecret={secretsSet.wa_app_secret} webhookUrl={webhookUrl} />}
+            {/* Las pestañas se mantienen montadas: cambiar de pestaña no pierde lo que escribiste */}
+            <div hidden={tab !== 'empresa'}><Company values={values} /></div>
+            <div hidden={tab !== 'bot'}><Bot values={values} /></div>
+            <div hidden={tab !== 'ia'}><Ai values={values} hasKey={secretsSet.ai_api_key} /></div>
+            <div hidden={tab !== 'whatsapp'}><WhatsApp values={values} hasSecret={secretsSet.wa_app_secret} webhookUrl={webhookUrl} /></div>
         </Page>
     );
 }
 
+const SECTION_NAMES = { empresa: 'Empresa', bot: 'Bot', ia: 'Inteligencia artificial', whatsapp: 'WhatsApp' };
+
 function SectionForm({ section, form, children }) {
+    const submit = (onSuccess) => form.post(route('settings.update', section), {
+        preserveScroll: true, preserveState: true,
+        onSuccess: () => { onSuccess?.(); if ('ai_api_key' in form.data) form.reset('ai_api_key'); if ('wa_app_secret' in form.data) form.reset('wa_app_secret'); },
+    });
     return (
         <Card className="p-6 max-w-3xl">
-            <form onSubmit={(e) => { e.preventDefault(); form.post(route('settings.update', section), { preserveScroll: true, preserveState: true }); }} className="space-y-4">
+            <form onSubmit={(e) => { e.preventDefault(); submit(() => form.setDefaults()); }} className="space-y-4">
                 {children}
-                <Button type="submit" loading={form.processing}>Guardar</Button>
             </form>
+            <SaveBar form={form} submit={submit} label={`Cambios sin guardar en ${SECTION_NAMES[section]}`} />
         </Card>
     );
 }

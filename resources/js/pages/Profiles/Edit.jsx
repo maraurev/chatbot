@@ -1,6 +1,7 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import Icon from '../../components/Icon';
+import SaveBar from '../../components/SaveBar';
 import { Button, Card, cx, Input, Modal, Page } from '../../components/ui';
 import { route } from '../../lib/route';
 import { CatalogModeOptions, SourceOptions } from './Index';
@@ -12,6 +13,7 @@ export default function ProfileEdit({ profile, fields, categories, knowledge, so
         catalog_mode: profile.catalog_mode, catalog_categories: profile.catalog_categories,
         knowledge_mode: profile.knowledge_mode, knowledge_ids: profile.knowledge_ids,
     });
+    const submit = (onSuccess) => form.put(route('profiles.update', profile.id), { preserveScroll: true, onSuccess });
     const toggle = (key, v) => form.setData(key, form.data[key].includes(v) ? form.data[key].filter((x) => x !== v) : [...form.data[key], v]);
 
     return (
@@ -25,7 +27,7 @@ export default function ProfileEdit({ profile, fields, categories, knowledge, so
 
             <div className="grid 2xl:grid-cols-2 gap-6 max-w-4xl 2xl:max-w-none">
                 <Card className="p-6 h-fit">
-                    <form onSubmit={(e) => { e.preventDefault(); form.put(route('profiles.update', profile.id), { preserveScroll: true }); }} className="space-y-4">
+                    <form onSubmit={(e) => { e.preventDefault(); submit(() => form.setDefaults()); }} className="space-y-4">
                         <div className="font-semibold">Cómo responde el bot</div>
                         <div className="grid md:grid-cols-2 gap-3">
                             <Input form={form} name="name" label="Nombre" required />
@@ -59,8 +61,8 @@ export default function ProfileEdit({ profile, fields, categories, knowledge, so
                                 </div>
                             )}
                         </div>
-                        <Button type="submit" loading={form.processing} disabled={!form.isDirty}>Guardar perfil</Button>
                     </form>
+                    <SaveBar form={form} submit={submit} label="Cambios sin guardar en el perfil" />
                 </Card>
 
                 <div className="space-y-6">

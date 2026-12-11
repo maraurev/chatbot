@@ -36,6 +36,15 @@ class DashboardController extends Controller
             ->whereIn('status', ['nuevo', 'en_proceso', 'requiere_atencion'])
             ->oldest()->limit(6)->get();
 
+        // Leads de los últimos 14 días (incluye los días sin leads)
+        $desde = today()->subDays(13);
+        $conteo = $leads()->where('created_at', '>=', $desde)->get(['created_at'])
+            ->countBy(fn ($l) => $l->created_at->toDateString());
+        $porDia = collect(range(0, 13))->map(function ($i) use ($desde, $conteo) {
+            $d = $desde->copy()->addDays($i);
+            return ['date' => $d->toDateString(), 'label' => $d->locale('es')->isoFormat('ddd D'), 'total' => (int) ($conteo[$d->toDateString()] ?? 0)];
+        });
+
         $usage = $user->isAdmin()
             ? AiUsage::where('date', '>=', now()->startOfMonth()->toDateString())
                 ->selectRaw('coalesce(sum(total_tokens),0) as tokens, coalesce(sum(requests),0) as requests')->first()
@@ -44,6 +53,7 @@ class DashboardController extends Controller
         return Inertia::render('Dashboard', [
             'stats' => $stats,
             'porEstado' => $porEstado,
+            'porDia' => $porDia,
             'recientes' => $recientes->map(fn ($l) => Present::lead($l)),
             'pool' => $pool->map(fn ($l) => Present::lead($l)),
             'aiOk' => $ai->isConfigured(),

@@ -1,4 +1,5 @@
 import { router, usePage } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
 import { cx } from './ui';
 import { route } from '../lib/route';
 
@@ -10,11 +11,18 @@ export function StatusChip({ status, className }) {
 /** Selector de estado con el color del estado; guarda al cambiar, sin recargar. */
 export function StatusSelect({ lead }) {
     const { statuses } = usePage().props;
-    const s = statuses.find((x) => x.value === lead.status);
+    // Cambia al instante y se guarda en segundo plano; si falla, vuelve al estado anterior
+    const [value, setValue] = useState(lead.status);
+    useEffect(() => setValue(lead.status), [lead.status]);
+    const s = statuses.find((x) => x.value === value);
     return (
-        <select value={lead.status} aria-label="Estado del lead"
+        <select value={value} aria-label="Estado del lead"
                 onClick={(e) => e.stopPropagation()}
-                onChange={(e) => router.patch(route('leads.status', lead.id), { status: e.target.value }, { preserveScroll: true, preserveState: true })}
+                onChange={(e) => {
+                    const prev = value;
+                    setValue(e.target.value);
+                    router.patch(route('leads.status', lead.id), { status: e.target.value }, { preserveScroll: true, preserveState: true, onError: () => setValue(prev) });
+                }}
                 className={cx('rounded-full! border-0! pl-2.5! pr-7! py-1! text-xs! font-medium cursor-pointer', s?.color)}>
             {statuses.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
         </select>

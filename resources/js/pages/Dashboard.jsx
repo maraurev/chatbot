@@ -5,14 +5,16 @@ import { route } from '../lib/route';
 
 const fmt = (n) => Number(n).toLocaleString('es-PE');
 
-export default function Dashboard({ stats, porEstado, recientes, pool, aiOk, waOk, usage, mensajesHoy }) {
+export default function Dashboard({ stats, porEstado, porDia, recientes, pool, aiOk, waOk, usage, mensajesHoy }) {
     const { auth, statuses } = usePage().props;
     const canLeads = auth.modules.includes('leads');
-    usePoll(10000, { only: ['stats', 'porEstado', 'recientes', 'pool', 'mensajesHoy', 'usage'] });
+    usePoll(10000, { only: ['stats', 'porEstado', 'porDia', 'recientes', 'pool', 'mensajesHoy', 'usage'] });
+    const h = new Date().getHours();
+    const greeting = `${h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches'}, ${auth.name.split(' ')[0]}`;
     const total = Math.max(1, Object.values(porEstado).reduce((a, b) => a + b, 0));
 
     return (
-        <Page title="Inicio">
+        <Page title={greeting}>
             <Head title="Inicio" />
             {(!aiOk || !waOk) && auth.isAdmin && (
                 <div className="rounded-panel border px-4 py-3 text-sm bg-pool-soft border-pool/30 mb-6 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
@@ -64,6 +66,8 @@ export default function Dashboard({ stats, porEstado, recientes, pool, aiOk, waO
                     </div>
                 )}
             </Card>
+
+            {canLeads && <LeadsChart data={porDia} />}
 
             {canLeads && (
                 <div className="grid lg:grid-cols-3 gap-6">
@@ -124,5 +128,44 @@ function Stat({ label, value, note, tone }) {
             <div className={cx('text-3xl font-extrabold tabular-nums mt-1', tone)}>{value}</div>
             {note && <div className="text-xs text-muted mt-1">{note}</div>}
         </div>
+    );
+}
+
+/** Barras de leads por día (14 días). Hoy va en el color de la marca. */
+function LeadsChart({ data }) {
+    const max = Math.max(1, ...data.map((d) => d.total));
+    const total = data.reduce((a, d) => a + d.total, 0);
+    const week = data.slice(7).reduce((a, d) => a + d.total, 0);
+    const prev = data.slice(0, 7).reduce((a, d) => a + d.total, 0);
+    const diff = week - prev;
+    return (
+        <Card className="p-4 sm:p-6 mb-6">
+            <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 mb-5">
+                <h2 className="font-bold flex-1">Leads de los últimos 14 días</h2>
+                <span className="text-sm text-muted">
+                    <strong className="text-ink tabular-nums">{week}</strong> esta semana
+                    {prev > 0 || week > 0 ? <span className={cx('ml-2 tabular-nums', diff > 0 ? 'text-brand' : diff < 0 ? 'text-danger' : '')}>{diff > 0 ? '+' : ''}{diff} frente a la anterior</span> : null}
+                </span>
+            </div>
+            <div className="flex items-end gap-1 sm:gap-2 h-36" role="img" aria-label={`${total} leads en 14 días; ${week} en los últimos 7`}>
+                {data.map((d, i) => {
+                    const today = i === data.length - 1;
+                    return (
+                        <div key={d.date} className="group flex-1 h-full flex flex-col justify-end items-center gap-1.5 min-w-0">
+                            <span className={cx('text-[11px] tabular-nums transition-opacity', d.total ? 'text-muted' : 'opacity-0', !today && 'sm:opacity-0 sm:group-hover:opacity-100')}>{d.total}</span>
+                            <div className={cx('w-full max-w-9 rounded-t-[5px] transition-colors', today ? 'bg-brand' : 'bg-brand/30 group-hover:bg-brand/55')}
+                                 style={{ height: d.total ? `${Math.max(6, (d.total / max) * 100)}%` : '3px', opacity: d.total ? 1 : 0.5 }} title={`${d.label}: ${d.total} leads`} />
+                        </div>
+                    );
+                })}
+            </div>
+            <div className="flex gap-1 sm:gap-2 mt-2 border-t border-line pt-2">
+                {data.map((d, i) => (
+                    <span key={d.date} className={cx('flex-1 text-center text-[10px] sm:text-[11px] text-muted truncate', i % 2 && i !== data.length - 1 && 'invisible sm:visible', i === data.length - 1 && 'text-ink font-semibold')}>
+                        {i === data.length - 1 ? 'Hoy' : d.label}
+                    </span>
+                ))}
+            </div>
+        </Card>
     );
 }

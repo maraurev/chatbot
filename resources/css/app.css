@@ -40,6 +40,11 @@
     --bubble-out: 220 246 228;
     --bubble-agent: 221 236 250;
     --shadow: 22 33 28;
+    /* Menú lateral: verde pino en ambos modos (identidad de AndeanBot) */
+    --side: 14 59 46;
+    --side-ink: 255 255 255;
+    --side-muted: 183 211 200;
+    --side-line: 33 85 68;
     color-scheme: light;
 }
 .dark {
@@ -61,6 +66,10 @@
     --bubble-out: 21 64 47;
     --bubble-agent: 24 46 72;
     --shadow: 0 0 0;
+    --side: 12 31 25;
+    --side-ink: 230 238 234;
+    --side-muted: 140 166 155;
+    --side-line: 31 50 43;
     color-scheme: dark;
 }
 
@@ -80,6 +89,10 @@
     --color-danger: rgb(var(--danger));
     --color-danger-soft: rgb(var(--danger-soft));
     --color-chat: rgb(var(--chat));
+    --color-side: rgb(var(--side));
+    --color-side-ink: rgb(var(--side-ink));
+    --color-side-muted: rgb(var(--side-muted));
+    --color-side-line: rgb(var(--side-line));
     --color-chat-in: rgb(var(--bubble-in));
     --color-chat-out: rgb(var(--bubble-out));
     --color-chat-agent: rgb(var(--bubble-agent));
@@ -105,7 +118,7 @@
     ::selection { background: rgb(var(--brand) / 0.25); }
 }
 
-@utility panel { @apply bg-surface border border-line rounded-panel; }
+@utility panel { @apply bg-surface border border-line rounded-panel; box-shadow: 0 1px 2px rgb(var(--shadow) / 0.04); }
 @utility label { @apply block text-sm font-medium text-ink mb-1.5; }
 @utility hint { @apply text-xs text-muted mt-1; }
 @utility link { @apply text-brand font-medium hover:underline underline-offset-2; }
@@ -118,6 +131,8 @@
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .flash-new { animation: flash-new 1.6s ease-out; }
 @keyframes flash-new { from { background-color: rgb(var(--brand) / 0.14); } to { background-color: transparent; } }
+.savebar-enter { animation: savebar-in .2s ease-out; }
+@keyframes savebar-in { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
 .modal-enter { animation: modal-in .16s ease-out; }
 @keyframes modal-in { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
 .demo-step { opacity: 0; transform: translateY(10px); animation: demo-in .5s ease-out forwards; }
@@ -127,5 +142,5 @@
 .wave span { display: inline-block; width: 3px; border-radius: 2px; background: currentColor; margin-right: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
-    .demo-step, .toast-enter, .flash-new, .modal-enter, .login-progress { animation: none !important; opacity: 1 !important; transform: none !important; }
+    .demo-step, .toast-enter, .flash-new, .modal-enter, .login-progress, .savebar-enter { animation: none !important; opacity: 1 !important; transform: none !important; }
 }

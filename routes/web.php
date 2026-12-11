@@ -14,6 +14,7 @@ use App\Http\Controllers\LineController;
 use App\Http\Controllers\MediaController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SimulatorController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WhatsAppWebhookController;
@@ -37,6 +38,7 @@ Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->n
 Route::middleware(['auth', 'active'])->group(function () {
     // Para todos los usuarios
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/buscar', SearchController::class)->name('search');
     Route::get('/mi-perfil', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/mi-perfil', [ProfileController::class, 'update'])->name('profile.update');
     Route::put('/mi-perfil/password', [ProfileController::class, 'password'])->name('profile.password');
