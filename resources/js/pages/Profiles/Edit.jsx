@@ -1,12 +1,13 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import Icon from '../../components/Icon';
+import { flatten } from '../../components/CategoryTree';
 import SaveBar from '../../components/SaveBar';
 import { Button, Card, cx, Input, Modal, Page } from '../../components/ui';
 import { route } from '../../lib/route';
 import { CatalogModeOptions, SourceOptions } from './Index';
 
-export default function ProfileEdit({ profile, fields, categories, knowledge, sources, catalogModes, knowledgeModes, fieldTypes }) {
+export default function ProfileEdit({ profile, fields, categoryTree, knowledge, sources, catalogModes, knowledgeModes, fieldTypes }) {
     const form = useForm({
         name: profile.name ?? '', description: profile.description ?? '', tone: profile.tone ?? '', welcome: profile.welcome ?? '',
         instructions: profile.instructions ?? '', fallback_message: profile.fallback_message ?? '',
@@ -44,9 +45,19 @@ export default function ProfileEdit({ profile, fields, categories, knowledge, so
                                 {Object.entries(catalogModes).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                             </Input>
                             {form.data.catalog_mode === 'categories' && (
-                                <div className="grid md:grid-cols-2 gap-1">
-                                    {categories.length === 0 && <p className="text-xs text-muted">Tu catálogo aún no tiene categorías.</p>}
-                                    {categories.map((c) => <label key={c} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.data.catalog_categories.includes(c)} onChange={() => toggle('catalog_categories', c)} /> {c}</label>)}
+                                <div className="rounded-control border border-line p-2 max-h-72 overflow-y-auto scroll-thin">
+                                    {categoryTree.length === 0 && <p className="text-xs text-muted p-1">Tu catálogo aún no tiene categorías.</p>}
+                                    {flatten(categoryTree).map((c) => {
+                                        const parentChosen = flatten(categoryTree).some((p) => form.data.catalog_categories.includes(p.id) && c.path.startsWith(p.path + ' > '));
+                                        return (
+                                            <label key={c.id} className={cx('flex items-center gap-2 text-sm py-1 rounded hover:bg-raised', parentChosen && 'text-muted')} style={{ paddingLeft: 6 + c.depth * 18 }}>
+                                                <input type="checkbox" checked={form.data.catalog_categories.includes(c.id) || parentChosen} disabled={parentChosen} onChange={() => toggle('catalog_categories', c.id)} />
+                                                <span className="flex-1">{c.name}</span>
+                                                <span className="text-xs text-muted tabular-nums pr-1">{c.count}</span>
+                                            </label>
+                                        );
+                                    })}
+                                    <p className="text-xs text-muted px-1 pt-2">Al marcar una categoría se incluyen todas sus subcategorías.</p>
                                 </div>
                             )}
                         </div>

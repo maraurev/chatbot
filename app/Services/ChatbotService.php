@@ -248,10 +248,23 @@ class ChatbotService
                         'type' => 'object',
                         'properties' => [
                             'texto' => ['type' => 'string', 'description' => 'Palabras clave de lo que busca el cliente (ej. "excavadora 20 toneladas")'],
-                            'categoria' => ['type' => 'string', 'description' => 'Opcional: una de las categorías del catálogo'],
+                            'categoria_id' => ['type' => 'integer', 'description' => 'Opcional: número [Cat N] para buscar solo en esa categoría y sus subcategorías'],
+                            'categoria' => ['type' => 'string', 'description' => 'Opcional: nombre de una categoría, si no tienes su número'],
                             'etiqueta' => ['type' => 'string', 'description' => 'Opcional: una de las etiquetas del catálogo'],
                             'precio_max' => ['type' => 'number', 'description' => 'Opcional: presupuesto máximo del cliente'],
                         ],
+                    ],
+                ],
+            ];
+            $tools[] = [
+                'type' => 'function',
+                'function' => [
+                    'name' => 'ver_categoria',
+                    'description' => 'Abre una categoría del catálogo por su número [Cat N]: muestra su ruta, sus subcategorías y, si son pocos, sus ítems. Úsala para bajar por el árbol hasta lo que busca el cliente.',
+                    'parameters' => [
+                        'type' => 'object',
+                        'properties' => ['categoria_id' => ['type' => 'integer', 'description' => 'Número de la categoría']],
+                        'required' => ['categoria_id'],
                     ],
                 ],
             ];
@@ -295,6 +308,7 @@ class ChatbotService
                 'derivar_a_humano' => $this->toolHandoff($args, $conversation, $profile),
                 'buscar_catalogo' => $this->toolSearchCatalog($args, $profile),
                 'ver_item' => $this->toolShowItem($args, $profile),
+                'ver_categoria' => $this->toolShowCategory($args, $profile),
                 'leer_info' => $this->toolReadInfo($args, $profile),
                 'enviar_archivo' => $this->toolSendFile($args, $profile),
                 default => ['ok' => false, 'error' => "Herramienta desconocida: {$name}"],
@@ -385,6 +399,8 @@ class ChatbotService
             $args['categoria'] ?? null,
             array_filter([$args['etiqueta'] ?? null]),
             isset($args['precio_max']) ? (float) $args['precio_max'] : null,
+            CatalogSearch::RESULTS,
+            isset($args['categoria_id']) ? (int) $args['categoria_id'] : null,
         );
 
         $result = ['ok' => true, 'resultados' => $this->catalog->forAi($found['items'], $found['total'])];
@@ -392,6 +408,13 @@ class ChatbotService
             $result['sugerencia'] = 'No hay coincidencias. Prueba con otras palabras o una categoría. ' . $this->catalog->index($profile);
         }
         return $result;
+    }
+
+    private function toolShowCategory(array $args, BotProfile $profile): array
+    {
+        $view = $this->catalog->categoryView($profile, (int) ($args['categoria_id'] ?? 0));
+
+        return $view ? ['ok' => true, 'categoria' => $view] : ['ok' => false, 'error' => 'Esa categoría no existe o no está disponible en esta línea.'];
     }
 
     private function toolShowItem(array $args, BotProfile $profile): array

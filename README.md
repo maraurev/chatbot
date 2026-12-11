@@ -35,6 +35,8 @@ Panel para atender clientes por WhatsApp con IA, con varias líneas (números), 
 - Modo claro y oscuro; en celular, menú lateral desplegable y barra inferior. Tipografía Schibsted Grotesk (OFL) servida desde `public/fonts`.
 
 ## Catálogo (cientos de ítems)
+- **Categorías en árbol** sin límite de niveles (Maquinaria → Excavadoras → De orugas). Panel a la izquierda del catálogo: filtrar una rama, crear subcategorías, renombrar, mover y eliminar (sus ítems y subcategorías suben un nivel, no se borran). Cada categoría puede tener una descripción corta para el bot.
+- El bot solo recibe el primer nivel y baja con `ver_categoria`; `buscar_catalogo` acepta `categoria_id` para buscar solo en esa rama. Los perfiles pueden limitarse a ramas del árbol.
 - Búsqueda (sin importar tildes), filtro por categoría, estado y **etiquetas** (varias a la vez), 25 ítems por página.
 - Crear y editar en un **panel lateral** sin salir de la lista; ahí mismo se suben sus archivos.
 - **Acciones en lote:** agregar/quitar etiqueta, cambiar categoría, activar, desactivar, eliminar.

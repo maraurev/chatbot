@@ -74,7 +74,8 @@ class CatalogoYEliminacionTest extends TestCase
         $this->get("/catalogo?tags[]={$oferta->id}")->assertInertia(fn ($p) => $p->where('items.total', 2));
         $this->get("/catalogo?tags[]={$oferta->id}&tags[]={$veinte->id}")->assertInertia(fn ($p) => $p->where('items.total', 1)->where('items.data.0.name', 'Excavadora CAT'));
         $this->get('/catalogo?q=EXCAVADÓRA')->assertInertia(fn ($p) => $p->where('items.total', 2));
-        $this->get('/catalogo?categoria=Excavadoras')->assertInertia(fn ($p) => $p->where('items.total', 2));
+        $exc = \App\Models\Category::where('name', 'Excavadoras')->value('id');
+        $this->get("/catalogo?cat={$exc}")->assertInertia(fn ($p) => $p->where('items.total', 2));
     }
 
     public function test_acciones_en_lote(): void
@@ -91,8 +92,9 @@ class CatalogoYEliminacionTest extends TestCase
         $this->post('/catalogo/lote', ['ids' => $ids, 'action' => 'deactivate']);
         $this->assertSame(0, CatalogItem::whereIn('id', $ids)->where('active', true)->count());
 
-        $this->post('/catalogo/lote', ['ids' => $ids, 'action' => 'category', 'category' => 'Usados']);
-        $this->assertSame(3, CatalogItem::where('category', 'Usados')->count());
+        $usados = \App\Models\Category::create(['name' => 'Usados']);
+        $this->post('/catalogo/lote', ['ids' => $ids, 'action' => 'category', 'category_id' => $usados->id]);
+        $this->assertSame(3, CatalogItem::where('category_id', $usados->id)->where('category', 'Usados')->count());
 
         $this->post('/catalogo/lote', ['ids' => $ids, 'action' => 'delete'])->assertSessionHasNoErrors();
         $this->assertSame(0, CatalogItem::whereIn('id', $ids)->count());

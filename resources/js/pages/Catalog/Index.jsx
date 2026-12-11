@@ -1,14 +1,15 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import { useEffect, useMemo, useState } from 'react';
 import CatalogFiles from '../../components/CatalogFiles';
+import CategoryTree, { CategoryOptions, flatten } from '../../components/CategoryTree';
 import Icon from '../../components/Icon';
 import TagInput from '../../components/TagInput';
 import { Button, Card, Chip, cx, Empty, Field, Input, Modal, Page, Pagination, Segmented, TAG_COLORS, TagChip } from '../../components/ui';
 import { route } from '../../lib/route';
 
-const ONLY_LIST = ['items', 'categories', 'tags', 'totals', 'filters'];
+const ONLY_LIST = ['items', 'tree', 'uncategorized', 'tags', 'totals', 'filters'];
 
-export default function CatalogIndex({ items, filters, categories, tags, totals, generalFiles, editing, media }) {
+export default function CatalogIndex({ items, filters, tree, uncategorized, tags, totals, generalFiles, editing, media }) {
     const [q, setQ] = useState(filters.q ?? '');
     const [selected, setSelected] = useState([]);
     const [tagsOpen, setTagsOpen] = useState(false);
@@ -34,7 +35,7 @@ export default function CatalogIndex({ items, filters, categories, tags, totals,
         const cur = filters.tags ?? [];
         visit({ tags: cur.includes(id) ? cur.filter((t) => t !== id) : [...cur, id], page: undefined });
     };
-    const filtering = filters.q || filters.categoria || filters.estado || (filters.tags ?? []).length > 0;
+    const filtering = filters.q || filters.cat || filters.estado || (filters.tags ?? []).length > 0;
     const allOnPage = items.data.length > 0 && items.data.every((i) => selected.includes(i.id));
     const visibleTags = showAllTags ? tags : tags.slice(0, 14);
 
@@ -56,17 +57,23 @@ export default function CatalogIndex({ items, filters, categories, tags, totals,
                                   title="Archivos generales de la empresa" hint="Brochure, lista de precios, políticas, catálogo en PDF… El bot los envía cuando el cliente los pide." />
                 </Card>
             ) : (
-                <>
+                <div className="grid lg:grid-cols-[270px_minmax(0,1fr)] gap-6 items-start">
+                <Card className="hidden lg:block p-3 sticky top-24 max-h-[calc(100dvh-8rem)] overflow-y-auto scroll-thin">
+                    <CategoryTree tree={tree} selected={filters.cat} total={totals.items} uncategorized={uncategorized}
+                                  onSelect={(id) => visit({ cat: id ?? undefined, page: undefined })} />
+                </Card>
+                <div className="min-w-0">
+                    {filters.cat && filters.cat !== 'sin' && <Breadcrumb tree={tree} id={Number(filters.cat)} onSelect={(id) => visit({ cat: id ?? undefined, page: undefined })} />}
                     <Card className="p-3 mb-4 space-y-3">
-                        <div className="grid sm:grid-cols-[1fr_200px_190px] gap-2">
+                        <div className="grid sm:grid-cols-[1fr_200px_190px] lg:grid-cols-[1fr_190px] gap-2">
                             <div className="relative">
                                 <Icon name="search" className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
                                 <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre, categoría, etiqueta o característica" className="w-full pl-9!" aria-label="Buscar en el catálogo" />
                             </div>
-                            <select value={filters.categoria ?? ''} onChange={(e) => visit({ categoria: e.target.value, page: undefined })} aria-label="Categoría">
+                            <select value={filters.cat ?? ''} onChange={(e) => visit({ cat: e.target.value, page: undefined })} aria-label="Categoría" className="lg:hidden">
                                 <option value="">Todas las categorías</option>
-                                {categories.map((c) => <option key={c.name} value={c.name}>{c.name} ({c.count})</option>)}
-                                <option value="__none">Sin categoría</option>
+                                <CategoryOptions tree={tree} />
+                                {uncategorized > 0 && <option value="sin">Sin categoría</option>}
                             </select>
                             <select value={filters.estado ?? ''} onChange={(e) => visit({ estado: e.target.value, page: undefined })} aria-label="Estado">
                                 <option value="">Activos e inactivos</option>
@@ -84,7 +91,7 @@ export default function CatalogIndex({ items, filters, categories, tags, totals,
                         )}
                     </Card>
 
-                    {selected.length > 0 && <BulkBar ids={selected} tags={tags} categories={categories} onDone={() => setSelected([])} />}
+                    {selected.length > 0 && <BulkBar ids={selected} tags={tags} tree={tree} onDone={() => setSelected([])} />}
 
                     <Card className="overflow-hidden">
                         <div className="overflow-x-auto">
@@ -128,17 +135,18 @@ export default function CatalogIndex({ items, filters, categories, tags, totals,
                         </div>
                         <Pagination meta={items} only={ONLY_LIST} />
                     </Card>
-                </>
+                </div>
+                </div>
             )}
 
-            <ItemPanel item={editing} tags={tags} categories={categories} media={media} onClose={closeItem} />
+            <ItemPanel item={editing} tags={tags} tree={tree} media={media} onClose={closeItem} />
             <TagsModal open={tagsOpen} onClose={() => setTagsOpen(false)} tags={tags} />
         </Page>
     );
 }
 
 /** Barra de acciones para los ítems seleccionados. */
-function BulkBar({ ids, tags, categories, onDone }) {
+function BulkBar({ ids, tags, tree, onDone }) {
     const [mode, setMode] = useState(null);
     const [value, setValue] = useState('');
     const [busy, setBusy] = useState(false);
@@ -157,7 +165,7 @@ function BulkBar({ ids, tags, categories, onDone }) {
             {mode === null && <>
                 <Button variant="quiet" size="sm" onClick={() => setMode('tag')}><Icon name="tag" className="w-4 h-4" />Agregar etiqueta</Button>
                 <Button variant="quiet" size="sm" onClick={() => setMode('untag')}>Quitar etiqueta</Button>
-                <Button variant="quiet" size="sm" onClick={() => setMode('category')}>Cambiar categoría</Button>
+                <Button variant="quiet" size="sm" onClick={() => setMode('category')}>Mover a categoría</Button>
                 <Button variant="quiet" size="sm" onClick={() => run('activate')} loading={busy}>Activar</Button>
                 <Button variant="quiet" size="sm" onClick={() => run('deactivate')} loading={busy}>Desactivar</Button>
                 <Button variant="ghost" size="sm" className="text-danger!" onClick={() => setMode('delete')}><Icon name="trash" className="w-4 h-4" />Eliminar</Button>
@@ -172,9 +180,11 @@ function BulkBar({ ids, tags, categories, onDone }) {
                 </form>
             )}
             {mode === 'category' && (
-                <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); run('category', { category: value.trim() }); }}>
-                    <input list="bulk-cats" value={value} onChange={(e) => setValue(e.target.value)} placeholder="Nueva categoría (vacío = sin categoría)" className="py-1.5!" autoFocus />
-                    <datalist id="bulk-cats">{categories.map((c) => <option key={c.name} value={c.name} />)}</datalist>
+                <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); run('category', { category_id: value || null }); }}>
+                    <select value={value} onChange={(e) => setValue(e.target.value)} className="py-1.5!" autoFocus aria-label="Mover a la categoría">
+                        <option value="">Sin categoría</option>
+                        <CategoryOptions tree={tree} />
+                    </select>
                     <Button type="submit" size="sm" loading={busy}>Aplicar</Button>
                     <Button variant="ghost" size="sm" onClick={() => setMode(null)}>Cancelar</Button>
                 </form>
@@ -189,21 +199,21 @@ function BulkBar({ ids, tags, categories, onDone }) {
 }
 
 /** Panel lateral para crear o editar un ítem sin salir de la lista. */
-function ItemPanel({ item, tags, categories, media, onClose }) {
+function ItemPanel({ item, tags, tree, media, onClose }) {
     if (!item) return null;
     return (
         <div className="fixed inset-0 z-40" role="dialog" aria-modal="true" aria-label={item.id ? 'Editar ítem' : 'Nuevo ítem'}>
             <div className="absolute inset-0 bg-ink/40" onClick={onClose} />
             <div className="modal-enter absolute inset-y-0 right-0 w-full max-w-2xl bg-surface border-l border-line shadow-pop flex flex-col">
-                <ItemForm key={item.id ?? 'nuevo'} item={item} tags={tags} categories={categories} media={media} onClose={onClose} />
+                <ItemForm key={item.id ?? 'nuevo'} item={item} tags={tags} tree={tree} media={media} onClose={onClose} />
             </div>
         </div>
     );
 }
 
-function ItemForm({ item, tags, categories, media, onClose }) {
+function ItemForm({ item, tags, tree, media, onClose }) {
     const form = useForm({
-        name: item.name, category: item.category, description: item.description, price: item.price, currency: item.currency,
+        name: item.name, category_id: item.category_id ?? '', description: item.description, price: item.price, currency: item.currency,
         price_unit: item.price_unit, availability: item.availability, active: item.active, sort: item.sort,
         tags: item.tags, specs: item.specs.length ? item.specs : [{ k: '', v: '' }],
     });
@@ -220,7 +230,6 @@ function ItemForm({ item, tags, categories, media, onClose }) {
         item.id ? form.put(route('catalog.update', item.id), opts) : form.post(route('catalog.store') + window.location.search, opts);
     };
     const setSpec = (i, key, v) => form.setData('specs', form.data.specs.map((s, j) => (j === i ? { ...s, [key]: v } : s)));
-    const catList = useMemo(() => categories.map((c) => c.name), [categories]);
 
     return (
         <>
@@ -232,12 +241,10 @@ function ItemForm({ item, tags, categories, media, onClose }) {
                 <form id="item-form" onSubmit={submit} className="p-5 space-y-4">
                     <div className="grid sm:grid-cols-2 gap-4">
                         <Input form={form} name="name" label="Nombre" required placeholder="Ej. Excavadora CAT 320 / Tour Machu Picchu" />
-                        <Field label="Categoría" error={form.errors.category}>
-                            {(id) => <>
-                                <input id={id} list="cat-list" value={form.data.category} onChange={(e) => form.setData('category', e.target.value)} className="w-full" placeholder="Ej. Excavadoras / Tours" />
-                                <datalist id="cat-list">{catList.map((c) => <option key={c} value={c} />)}</datalist>
-                            </>}
-                        </Field>
+                        <Input form={form} name="category_id" as="select" label="Categoría" hint={tree.length ? null : 'Crea categorías en el panel de la izquierda.'}>
+                            <option value="">Sin categoría</option>
+                            <CategoryOptions tree={tree} />
+                        </Input>
                     </div>
                     <Field label="Etiquetas" hint="Para filtrar rápido y para que el bot encuentre el ítem (ej. 20 toneladas, con operador, oferta)." error={form.errors.tags}>
                         {(id) => <TagInput id={id} value={form.data.tags} onChange={(v) => form.setData('tags', v)} suggestions={tags} />}
@@ -355,5 +362,26 @@ function ColorPicker({ value, onChange }) {
                 </div>
             )}
         </div>
+    );
+}
+
+/** Ruta de la categoría elegida: Maquinaria › Excavadoras › De orugas */
+function Breadcrumb({ tree, id, onSelect }) {
+    const flat = flatten(tree);
+    const chain = [];
+    let cur = flat.find((c) => c.id === id);
+    while (cur) { chain.unshift(cur); cur = flat.find((c) => c.id === cur.parent_id); }
+    if (!chain.length) return null;
+    return (
+        <nav className="flex flex-wrap items-center gap-1 text-sm mb-3" aria-label="Ruta de la categoría">
+            <button type="button" className="text-muted hover:text-ink" onClick={() => onSelect(null)}>Catálogo</button>
+            {chain.map((c, i) => (
+                <span key={c.id} className="flex items-center gap-1">
+                    <Icon name="chevron" className="w-3.5 h-3.5 text-muted" />
+                    {i === chain.length - 1 ? <span className="font-semibold">{c.name}</span> : <button type="button" className="text-muted hover:text-ink" onClick={() => onSelect(c.id)}>{c.name}</button>}
+                </span>
+            ))}
+            {chain.at(-1)?.description && <span className="w-full text-xs text-muted mt-0.5">{chain.at(-1).description}</span>}
+        </nav>
     );
 }

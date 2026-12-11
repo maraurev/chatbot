@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\BotProfile;
 use App\Models\CatalogItem;
+use App\Models\Category;
 use App\Models\KnowledgeEntry;
 use App\Models\Tag;
 use Illuminate\Support\Collection;
@@ -24,12 +25,24 @@ class CatalogSearch
         'necesito', 'precio', 'precios', 'cuanto', 'cuesta', 'costo', 'info', 'informacion', 'sobre', 'algo',
     ];
 
-    /** Categorías y etiquetas con su cantidad de ítems. Unas pocas líneas, aunque el catálogo tenga miles. */
+    /** Ítems que se listan directamente al abrir una categoría (si son más, el bot busca dentro). */
+    public const LIST_IN_CATEGORY = 8;
+
+    /**
+     * Índice para el prompt: solo el primer nivel del árbol (con cuántos ítems y subcategorías tiene)
+     * y las etiquetas. El bot baja por las ramas con ver_categoria cuando lo necesita.
+     */
     public function index(BotProfile $profile): string
     {
-        $cats = $profile->catalogQuery()->whereNotNull('category')->where('category', '!=', '')
-            ->selectRaw('category, count(*) as n')->groupBy('category')->orderByDesc('n')->limit(40)
-            ->get()->map(fn ($r) => "{$r->category} ({$r->n})")->implode(', ');
+        $roots = $this->rootsFor($profile);
+        $lines = collect($roots)->filter(fn ($n) => $n['count'] > 0)->map(function ($n) {
+            $subs = collect($n['children'])->where('count', '>', 0)->count();
+            return "[Cat {$n['id']}] {$n['name']} ({$n['count']} ítems" . ($subs ? ", {$subs} subcategorías" : '') . ')';
+        });
+        $uncategorized = $profile->catalogQuery()->whereNull('category_id')->count();
+        if ($uncategorized) {
+            $lines->push("Sin categoría ({$uncategorized} ítems)");
+        }
 
         $itemIds = $profile->catalogQuery()->select('id');
         $tags = Tag::query()
@@ -38,16 +51,86 @@ class CatalogSearch
             ->orderByDesc('items_count')->limit(40)->get()
             ->map(fn ($t) => "{$t->name} ({$t->items_count})")->implode(', ');
 
-        return trim(($cats ? "Categorías: {$cats}." : '') . ($tags ? "\nEtiquetas: {$tags}." : ''));
+        return trim(($lines->isNotEmpty() ? 'Categorías principales (usa ver_categoria con su número para ver subcategorías): ' . $lines->implode('; ') . '.' : '')
+            . ($tags ? "\nEtiquetas: {$tags}." : ''));
+    }
+
+    /** Una categoría: su ruta, sus subcategorías y, si son pocos, sus ítems. */
+    public function categoryView(BotProfile $profile, int $id): ?string
+    {
+        $node = $this->findNode($this->rootsFor($profile), $id);
+        $category = $node ? Category::find($id) : null;
+        if (! $category) {
+            return null;
+        }
+
+        $out = 'Ruta: ' . $category->fullName();
+        if ($category->description) {
+            $out .= "\n{$category->description}";
+        }
+        $subs = collect($node['children'])->where('count', '>', 0);
+        if ($subs->isNotEmpty()) {
+            $out .= "\nSubcategorías:\n" . $subs->map(fn ($c) => "- [Cat {$c['id']}] {$c['name']} ({$c['count']} ítems" . (collect($c['children'])->where('count', '>', 0)->isNotEmpty() ? ', tiene subcategorías' : '') . ')')->implode("\n");
+        }
+
+        $direct = $profile->catalogQuery()->where('category_id', $id)->orderBy('sort')->orderBy('name');
+        $n = (clone $direct)->count();
+        if ($n > 0 && $n <= self::LIST_IN_CATEGORY) {
+            $out .= "\nÍtems en esta categoría:\n" . $direct->get()->map->toPromptShort()->implode("\n");
+        } elseif ($n > 0) {
+            $out .= "\nTiene {$n} ítems propios: usa buscar_catalogo con categoria_id={$id} y palabras clave.";
+        }
+        if ($node['count'] === 0) {
+            $out .= "\nNo hay ítems disponibles en esta categoría.";
+        }
+
+        return $out;
+    }
+
+    /** Primer nivel visible para el perfil (todo el árbol, o solo las ramas elegidas). */
+    private function rootsFor(BotProfile $profile): array
+    {
+        $tree = Category::tree($profile->catalogQuery());
+        if ($profile->catalog_mode !== 'categories') {
+            return $tree;
+        }
+        $chosen = $profile->categoryIds();
+        $found = [];
+        $walk = function ($nodes) use (&$walk, &$found, $chosen) {
+            foreach ($nodes as $n) {
+                in_array($n['id'], $chosen, true) ? $found[] = $n : $walk($n['children']);
+            }
+        };
+        $walk($tree);
+
+        return $found;
+    }
+
+    private function findNode(array $nodes, int $id): ?array
+    {
+        foreach ($nodes as $n) {
+            if ($n['id'] === $id) {
+                return $n;
+            }
+            if ($found = $this->findNode($n['children'], $id)) {
+                return $found;
+            }
+        }
+
+        return null;
     }
 
     /**
      * @return array{total:int, items:Collection<int,CatalogItem>}
      */
-    public function search(BotProfile $profile, ?string $text, ?string $category = null, array $tags = [], ?float $maxPrice = null, int $limit = self::RESULTS): array
+    public function search(BotProfile $profile, ?string $text, ?string $category = null, array $tags = [], ?float $maxPrice = null, int $limit = self::RESULTS, ?int $categoryId = null): array
     {
         $words = $this->words($text);
         $q = $profile->catalogQuery()->with(['tags', 'files' => fn ($f) => $f->where('active', true)]);
+
+        if ($categoryId) {
+            $q->whereIn('category_id', Category::subtreeIds([$categoryId]));
+        }
 
         if ($category = CatalogItem::normalize($category)) {
             $q->whereRaw('lower(category) like ?', ['%' . $category . '%']);

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\CatalogFile;
 use App\Models\CatalogItem;
+use App\Models\Category;
 use App\Models\Tag;
 use App\Support\Media;
 use Illuminate\Http\Request;
@@ -25,7 +26,7 @@ class CatalogItemController extends Controller
 
         $items = CatalogItem::with('tags')->withCount('files')
             ->when($request->q, fn ($q, $t) => $q->where('search_text', 'like', '%' . CatalogItem::normalize($t) . '%'))
-            ->when($request->categoria, fn ($q, $c) => $c === '__none' ? $q->where(fn ($w) => $w->whereNull('category')->orWhere('category', '')) : $q->where('category', $c))
+            ->when($request->cat, fn ($q, $c) => $c === 'sin' ? $q->whereNull('category_id') : $q->whereIn('category_id', Category::subtreeIds([(int) $c])))
             ->when($tagIds, function ($q) use ($tagIds) {
                 // Debe tener todas las etiquetas elegidas
                 foreach ($tagIds as $id) {
@@ -41,12 +42,12 @@ class CatalogItemController extends Controller
         return Inertia::render('Catalog/Index', [
             'items' => $items,
             'filters' => [
-                'q' => $request->q, 'categoria' => $request->categoria, 'estado' => $request->estado,
+                'q' => $request->q, 'cat' => $request->cat, 'estado' => $request->estado,
                 'tags' => $tagIds, 'vista' => $request->vista ?: 'items',
             ],
-            'categories' => CatalogItem::query()->whereNotNull('category')->where('category', '!=', '')
-                ->selectRaw('category, count(*) as n')->groupBy('category')->orderBy('category')->get()
-                ->map(fn ($r) => ['name' => $r->category, 'count' => (int) $r->n]),
+            // Árbol de categorías con cuántos ítems tiene cada rama
+            'tree' => Category::tree(),
+            'uncategorized' => CatalogItem::whereNull('category_id')->count(),
             'tags' => $this->tagList(),
             'totals' => ['items' => CatalogItem::count(), 'active' => CatalogItem::where('active', true)->count()],
             'generalFiles' => fn () => CatalogFile::with('tags')->whereNull('catalog_item_id')->orderBy('sort')->orderBy('id')->get()->map(fn ($f) => $this->file($f)),
@@ -89,7 +90,7 @@ class CatalogItemController extends Controller
             'ids.*' => ['integer'],
             'action' => ['required', 'in:tag,untag,activate,deactivate,delete,category'],
             'tag' => ['required_if:action,tag', 'required_if:action,untag', 'nullable', 'string', 'max:40'],
-            'category' => ['nullable', 'string', 'max:255'],
+            'category_id' => ['nullable', 'integer', 'exists:categories,id'],
         ]);
         $items = CatalogItem::whereIn('id', $data['ids'])->get();
         $n = $items->count() === 1 ? '1 ítem' : $items->count() . ' ítems';
@@ -120,7 +121,7 @@ class CatalogItemController extends Controller
                 $msg = $data['action'] === 'activate' ? "{$n} activado{$s}." : "{$n} desactivado{$s}: el bot ya no los ofrece.";
                 break;
             case 'category':
-                $items->each(fn ($i) => $i->update(['category' => $data['category'] ?: null]));
+                $items->each(fn ($i) => $i->update(['category_id' => $data['category_id'] ?? null]));
                 $msg = "Categoría cambiada en {$n}.";
                 break;
             default:
@@ -198,13 +199,13 @@ class CatalogItemController extends Controller
             return null;
         }
         if ($id === 'nuevo') {
-            return ['id' => null, 'name' => '', 'category' => '', 'description' => '', 'price' => '', 'currency' => 'PEN', 'price_unit' => '',
+            return ['id' => null, 'name' => '', 'category_id' => request('cat') && request('cat') !== 'sin' ? (int) request('cat') : '', 'description' => '', 'price' => '', 'currency' => 'PEN', 'price_unit' => '',
                 'availability' => '', 'active' => true, 'sort' => 0, 'specs' => [], 'tags' => [], 'files' => []];
         }
         $item = CatalogItem::with(['tags', 'files.tags'])->find($id);
 
         return $item ? [
-            'id' => $item->id, 'name' => $item->name, 'category' => $item->category ?? '', 'description' => $item->description ?? '',
+            'id' => $item->id, 'name' => $item->name, 'category_id' => $item->category_id ?? '', 'description' => $item->description ?? '',
             'price' => $item->price ?? '', 'currency' => $item->currency, 'price_unit' => $item->price_unit ?? '',
             'availability' => $item->availability ?? '', 'active' => $item->active, 'sort' => $item->sort ?? 0,
             'specs' => collect((array) $item->specs)->map(fn ($v, $k) => ['k' => $k, 'v' => $v])->values(),
@@ -249,7 +250,7 @@ class CatalogItemController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'category' => ['nullable', 'string', 'max:255'],
+            'category_id' => ['nullable', 'integer', 'exists:categories,id'],
             'description' => ['nullable', 'string'],
             'price' => ['nullable', 'numeric', 'min:0'],
             'currency' => ['required', 'string', 'max:10'],
@@ -273,6 +274,7 @@ class CatalogItemController extends Controller
         }
 
         unset($data['tags']);
+        $data['category_id'] = $data['category_id'] ?? null;
         $data['specs'] = $specs;
         $data['active'] = $request->boolean('active');
         $data['sort'] = $data['sort'] ?? 0;

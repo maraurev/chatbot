@@ -75,6 +75,9 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('/catalogo/lote', [CatalogItemController::class, 'bulk'])->name('catalog.bulk');
         Route::resource('catalogo', CatalogItemController::class)->only(['index', 'store', 'update', 'destroy'])
             ->parameters(['catalogo' => 'item'])->names('catalog');
+        Route::post('/categorias', [\App\Http\Controllers\CategoryController::class, 'store'])->name('categories.store');
+        Route::put('/categorias/{category}', [\App\Http\Controllers\CategoryController::class, 'update'])->name('categories.update');
+        Route::delete('/categorias/{category}', [\App\Http\Controllers\CategoryController::class, 'destroy'])->name('categories.destroy');
         Route::post('/etiquetas', [CatalogItemController::class, 'storeTag'])->name('tags.store');
         Route::put('/etiquetas/{tag}', [CatalogItemController::class, 'updateTag'])->name('tags.update');
         Route::delete('/etiquetas/{tag}', [CatalogItemController::class, 'destroyTag'])->name('tags.destroy');

@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
 class CatalogItem extends Model
 {
     protected $fillable = [
-        'name', 'category', 'description', 'price', 'currency', 'price_unit',
+        'name', 'category', 'category_id', 'description', 'price', 'currency', 'price_unit',
         'specs', 'availability', 'active', 'sort',
     ];
 
@@ -54,8 +54,24 @@ class CatalogItem extends Model
         $this->forceFill(['search_text' => static::normalize($text)])->saveQuietly();
     }
 
+    public function categoryNode(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Category::class, 'category_id');
+    }
+
     protected static function booted(): void
     {
+        // category_id manda; "category" guarda la ruta en texto. Si solo llega el texto
+        // (plantillas, importaciones, datos de ejemplo), se busca o crea la categoría en el árbol.
+        static::saving(function (CatalogItem $item) {
+            if ($item->isDirty('category_id')) {
+                $item->category = $item->category_id ? Category::find($item->category_id)?->fullName() : null;
+            } elseif ($item->isDirty('category')) {
+                $node = trim((string) $item->category) !== '' ? Category::findOrCreatePath($item->category) : null;
+                $item->category_id = $node?->id;
+                $item->category = $node?->fullName();
+            }
+        });
         static::saved(function (CatalogItem $item) {
             if ($item->wasChanged(['name', 'category', 'description', 'specs']) || $item->wasRecentlyCreated) {
                 $item->refreshSearchText();

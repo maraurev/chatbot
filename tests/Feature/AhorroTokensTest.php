@@ -88,7 +88,7 @@ class AhorroTokensTest extends TestCase
         $system = $this->mainRequests()[0]['messages'][0]['content'];
         $this->assertStringNotContainsString('Producto genérico 7', $system);
         $this->assertStringContainsString('122 ítems', $system);
-        $this->assertStringContainsString('Excavadoras (2)', $system);
+        $this->assertMatchesRegularExpression('/\[Cat \d+\] Excavadoras \(2 ítems\)/u', $system);
         $this->assertStringContainsString('20 toneladas (1)', $system);
         $this->assertLessThan(6000, mb_strlen($system));
 

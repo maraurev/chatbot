@@ -57,9 +57,17 @@ class BotProfile extends Model
 
         return match ($this->catalog_mode) {
             'none' => $q->whereRaw('1 = 0'),
-            'categories' => $q->whereIn('category', (array) $this->catalog_categories),
+            'categories' => $q->whereIn('category_id', Category::subtreeIds($this->categoryIds())),
             default => $q,
         };
+    }
+
+    /** Categorías elegidas (IDs); acepta nombres de versiones anteriores. */
+    public function categoryIds(): array
+    {
+        return collect((array) $this->catalog_categories)
+            ->map(fn ($c) => is_numeric($c) ? (int) $c : Category::findOrCreatePath((string) $c)?->id)
+            ->filter()->values()->all();
     }
 
     public function knowledgeQuery()

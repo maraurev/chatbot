@@ -69,10 +69,10 @@ class BotProfileController extends Controller
 
         return Inertia::render('Profiles/Edit', [
             'profile' => $profile->only('id', 'name', 'description', 'tone', 'welcome', 'instructions', 'fallback_message', 'catalog_mode', 'knowledge_mode')
-                + ['catalog_categories' => array_values((array) $profile->catalog_categories), 'knowledge_ids' => array_map('intval', (array) $profile->knowledge_ids),
+                + ['catalog_categories' => $profile->categoryIds(), 'knowledge_ids' => array_map('intval', (array) $profile->knowledge_ids),
                    'lines' => $profile->lines->pluck('name')],
             'fields' => $profile->fields->map->only('id', 'key', 'label', 'type', 'ai_hint', 'required', 'active', 'sort')->values(),
-            'categories' => CatalogItem::whereNotNull('category')->where('category', '!=', '')->distinct()->orderBy('category')->pluck('category'),
+            'categoryTree' => \App\Models\Category::tree(CatalogItem::where('active', true)),
             'knowledge' => KnowledgeEntry::orderBy('sort')->orderBy('title')->get(['id', 'title']),
             'sources' => $this->sources(),
             'catalogModes' => BotProfile::CATALOG_MODES,
@@ -92,13 +92,13 @@ class BotProfileController extends Controller
             'fallback_message' => ['nullable', 'string', 'max:500'],
             'catalog_mode' => ['required', Rule::in(array_keys(BotProfile::CATALOG_MODES))],
             'catalog_categories' => ['nullable', 'array'],
-            'catalog_categories.*' => ['string'],
+            'catalog_categories.*' => ['integer', 'exists:categories,id'],
             'knowledge_mode' => ['required', Rule::in(array_keys(BotProfile::KNOWLEDGE_MODES))],
             'knowledge_ids' => ['nullable', 'array'],
             'knowledge_ids.*' => ['integer'],
         ]);
 
-        $data['catalog_categories'] = array_values($data['catalog_categories'] ?? []);
+        $data['catalog_categories'] = array_map('intval', array_values($data['catalog_categories'] ?? []));
         $data['knowledge_ids'] = array_map('intval', $data['knowledge_ids'] ?? []);
         $profile->update($data);
 

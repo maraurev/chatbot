@@ -152,8 +152,9 @@ Archivos generales:
             }
         }
 
-        return "CATÁLOGO: {$total} ítems. NO está en este mensaje: antes de dar precios, características o disponibilidad usa buscar_catalogo "
-            . "(con palabras clave, categoría o etiqueta). Si el cliente se interesa en un ítem concreto y necesitas más detalle, usa ver_item.\n"
+        return "CATÁLOGO: {$total} ítems, organizados en categorías y subcategorías. NO está en este mensaje: antes de dar precios, características o disponibilidad "
+            . "usa buscar_catalogo (palabras clave, categoria_id o etiqueta). Si el cliente pregunta de forma general (\"¿qué tienen?\"), baja por el árbol con ver_categoria "
+            . "en vez de listar todo. Si se interesa en un ítem concreto y necesitas más detalle, usa ver_item.\n"
             . $this->catalog->index($profile);
     }
 }
