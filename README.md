@@ -61,11 +61,18 @@ Panel para atender clientes por WhatsApp con IA, con varias líneas (números), 
 - Los archivos se guardan en `storage/app/private/media` (no son públicos: solo los ve quien puede ver la conversación). **Inclúyelos en tus copias de seguridad.**
 - Con Gemini, el audio se envía a su API nativa (acepta el `audio/ogg` de WhatsApp tal cual); con otros proveedores se usa el formato `input_audio` de OpenAI.
 
-## Producción (VPS con Ubuntu 24.04)
+## Producción con CloudPanel (Hostinger)
+1. En CloudPanel: **Add Site → Create a PHP Site**, plantilla **Laravel**, PHP **8.3**, dominio, usuario del sitio. Crear la base de datos en **Databases**. Certificado en **SSL/TLS → Let's Encrypt**.
+2. En **Settings → PHP Settings** del sitio: `upload_max_filesize 32M`, `post_max_size 34M`, `memory_limit 256M`, `max_execution_time 120`. En **Vhost**: `client_max_body_size 40M;`.
+3. Por SSH como usuario del sitio: clonar en `~/htdocs/<dominio>` y ejecutar `bash deploy/cloudpanel/site-setup.sh <dominio> <base> <usuario_bd> '<clave_bd>'`.
+4. Como root: `bash deploy/cloudpanel/root-setup.sh <usuario_sitio> /home/<usuario_sitio>/htdocs/<dominio>` (cola con Supervisor, tareas programadas, copias diarias, swap).
+5. Actualizar: `bash ~/htdocs/<dominio>/deploy/deploy.sh` como usuario del sitio.
+
+## Producción (VPS con Ubuntu 24.04 sin panel)
 Todo está en `deploy/`:
 - `provision.sh` prepara un VPS limpio (como root): `bash provision.sh andeanbot.com`. Instala Nginx, PHP 8.3 + OPcache, MySQL 8, Redis (cola y caché), Supervisor (2 procesos de cola), firewall, Fail2ban, swap, copias diarias y el proyecto en `/var/www/andeanbot`. Crea el admin con una contraseña aleatoria que muestra al final.
 - HTTPS: `certbot --nginx -d andeanbot.com -d www.andeanbot.com --redirect`.
-- `deploy.sh` publica la última versión de `main`: `sudo -u deploy bash /var/www/andeanbot/deploy/deploy.sh`.
+- `deploy.sh` publica la última versión de `main` (`sudo -u deploy bash /var/www/andeanbot/deploy/deploy.sh`) y reinicia la cola con `queue:restart`.
 - `backup.sh` corre cada día a las 3:30 y guarda 14 días en `/var/backups/andeanbot` (bases de datos y archivos subidos).
 - `env.production` es la plantilla del `.env` de producción.
 

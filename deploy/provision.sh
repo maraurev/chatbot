@@ -57,12 +57,12 @@ date.timezone = America/Lima
 opcache.enable = 1
 opcache.memory_consumption = 192
 opcache.max_accelerated_files = 20000
-opcache.validate_timestamps = 0
+opcache.validate_timestamps = 1
+opcache.revalidate_freq = 2
 opcache.jit = tracing
 opcache.jit_buffer_size = 64M
 INI
 cp /etc/php/${PHP}/fpm/conf.d/99-andeanbot.ini /etc/php/${PHP}/cli/conf.d/99-andeanbot.ini
-sed -i 's/^opcache.validate_timestamps.*/opcache.validate_timestamps = 1/' /etc/php/${PHP}/cli/conf.d/99-andeanbot.ini
 
 # Procesos de PHP según la memoria del VPS (~60 MB cada uno)
 MEM_MB=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)
@@ -132,12 +132,6 @@ echo "==> Copias de seguridad diarias de la base de datos (se guardan 14 días)"
 install -m 750 deploy/backup.sh /usr/local/bin/andeanbot-backup
 echo "30 3 * * * root /usr/local/bin/andeanbot-backup >> /var/log/andeanbot-backup.log 2>&1" > /etc/cron.d/andeanbot-backup
 
-echo "==> Permitir que deploy recargue PHP y la cola sin contraseña (para deploy.sh)"
-cat > /etc/sudoers.d/andeanbot <<SUDO
-deploy ALL=(root) NOPASSWD: /usr/bin/systemctl reload php${PHP}-fpm, /usr/bin/supervisorctl restart andeanbot-queue\:*
-SUDO
-chmod 440 /etc/sudoers.d/andeanbot
-visudo -cf /etc/sudoers.d/andeanbot >/dev/null
 
 cat <<DONE
 
