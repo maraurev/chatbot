@@ -1,12 +1,12 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Icon from '../../components/Icon';
-import { Button, Card, cx, Input, Modal, Page, Toggle } from '../../components/ui';
+import { Button, Card, Chip, cx, Input, Modal, Page, Toggle } from '../../components/ui';
 import { route } from '../../lib/route';
 
 export default function UsersIndex({ users, modules, lines }) {
     const [editing, setEditing] = useState(null);
-    const [deleting, setDeleting] = useState(null);
+    const [action, setAction] = useState(null); // { user, kind: 'delete' | 'disconnect' | 'block' | 'two-factor' }
     const blank = { id: null, name: '', email: '', role: 'usuario', active: true, permissions: ['leads', 'conversations'], lines: [] };
 
     return (
@@ -15,7 +15,7 @@ export default function UsersIndex({ users, modules, lines }) {
             <p className="text-sm text-muted mb-4">Los <strong className="text-ink">administradores</strong> acceden a todo, incluido este módulo. A los <strong className="text-ink">usuarios</strong> les eliges a qué módulos pueden entrar. Todos pueden ver el Inicio y editar su propio perfil.</p>
             <Card className="overflow-x-auto">
                 <table className="w-full text-sm">
-                    <thead className="table-head"><tr><th>Usuario</th><th>Rol</th><th>Líneas</th><th>Módulos</th><th>Estado</th><th>Último ingreso</th><th /></tr></thead>
+                    <thead className="table-head"><tr><th>Usuario</th><th>Rol</th><th>Líneas</th><th>Módulos</th><th>Acceso</th><th>Sesiones</th><th /></tr></thead>
                     <tbody>
                         {users.map((u) => (
                             <tr key={u.id} className={cx('hover:bg-raised [&>td]:px-4 [&>td]:py-3 [&>td]:border-b [&>td]:border-line', !u.active && 'opacity-60')}>
@@ -23,11 +23,18 @@ export default function UsersIndex({ users, modules, lines }) {
                                 <td><span className={cx('text-xs rounded-full px-2 py-0.5', u.isAdmin ? 'bg-violet-100 text-violet-800 dark:bg-violet-400/15 dark:text-violet-300' : 'bg-raised text-ink')}>{u.roleLabel}</span></td>
                                 <td className="text-xs text-muted">{u.lineNames.join(', ') || '—'}</td>
                                 <td className="text-xs text-muted max-w-xs">{u.isAdmin ? 'Todos' : u.permissions.map((m) => modules[m] ?? m).join(', ') || 'Solo Inicio'}</td>
-                                <td>{u.active ? <span className="text-brand">Activo</span> : <span className="text-muted">Desactivado</span>}</td>
-                                <td className="text-xs text-muted">{u.lastLogin}</td>
+                                <td>
+                                    <div className="flex flex-wrap gap-1">
+                                        {u.active ? <Chip tone="brand">Activo</Chip> : <Chip tone="danger">Bloqueado</Chip>}
+                                        {u.twoFactor ? <Chip tone="brand" title="Ingresa con contraseña y código de su celular"><Icon name="check" className="w-3 h-3" />Doble factor</Chip> : <Chip title="Ingresa solo con contraseña">Solo contraseña</Chip>}
+                                    </div>
+                                </td>
+                                <td className="text-xs text-muted whitespace-nowrap">
+                                    {u.sessions > 0 ? <><span className="text-ink font-medium">{u.sessions} abierta{u.sessions > 1 ? 's' : ''}</span><br />activo {u.lastSeen}</> : <>Sin sesiones<br />último ingreso: {u.lastLogin}</>}
+                                </td>
                                 <td className="text-right whitespace-nowrap">
-                                    <button type="button" className="link" onClick={() => setEditing(u)}>Editar</button>
-                                    {!u.me && <button type="button" className="ml-3 font-medium text-danger hover:underline" onClick={() => setDeleting(u)}>Eliminar</button>}
+                                    <button type="button" className="link mr-2" onClick={() => setEditing(u)}>Editar</button>
+                                    {!u.me && <RowMenu user={u} onPick={(kind) => setAction({ user: u, kind })} />}
                                 </td>
                             </tr>
                         ))}
@@ -36,10 +43,7 @@ export default function UsersIndex({ users, modules, lines }) {
             </Card>
 
             {editing && <UserModal user={editing} modules={modules} lines={lines} onClose={() => setEditing(null)} />}
-            <Modal open={!!deleting} onClose={() => setDeleting(null)} title="Eliminar usuario" size="sm"
-                   footer={<><Button variant="quiet" onClick={() => setDeleting(null)}>Cancelar</Button><Button variant="danger" onClick={() => router.delete(route('users.destroy', deleting.id), { preserveScroll: true, onSuccess: () => setDeleting(null) })}>Eliminar</Button></>}>
-                <p className="text-sm">¿Eliminar a <strong>{deleting?.name}</strong>? Sus leads y conversaciones vuelven a la bolsa.</p>
-            </Modal>
+            {action && <ActionModal {...action} onClose={() => setAction(null)} />}
         </Page>
     );
 }
@@ -114,6 +118,89 @@ function UserModal({ user, modules, lines, onClose }) {
 
                 <Toggle checked={form.data.active} onChange={(v) => form.setData('active', v)} label="Usuario activo" hint="Si lo desactivas no podrá ingresar." />
             </form>
+        </Modal>
+    );
+}
+
+/** Acciones de seguridad sobre un usuario. */
+function RowMenu({ user, onPick }) {
+    const [open, setOpen] = useState(null); // posición del menú (fijo, para que la tabla no lo recorte)
+    const ref = useRef(null);
+    useEffect(() => {
+        if (!open) return;
+        const close = (e) => !ref.current?.contains(e.target) && setOpen(null);
+        const off = () => setOpen(null);
+        document.addEventListener('mousedown', close);
+        window.addEventListener('scroll', off, true);
+        window.addEventListener('resize', off);
+        return () => { document.removeEventListener('mousedown', close); window.removeEventListener('scroll', off, true); window.removeEventListener('resize', off); };
+    }, [open]);
+    const toggle = (e) => {
+        if (open) return setOpen(null);
+        const r = e.currentTarget.getBoundingClientRect();
+        const below = window.innerHeight - r.bottom > 200;
+        setOpen({ right: window.innerWidth - r.right, ...(below ? { top: r.bottom + 4 } : { bottom: window.innerHeight - r.top + 4 }) });
+    };
+    const items = [
+        ['disconnect', 'Cerrar sus sesiones', 'logout'],
+        ['block', user.active ? 'Bloquear acceso' : 'Desbloquear acceso', user.active ? 'pause' : 'play'],
+        user.twoFactor && ['two-factor', 'Quitar doble factor', 'phone'],
+        ['delete', 'Eliminar usuario', 'trash'],
+    ].filter(Boolean);
+    return (
+        <span ref={ref} className="relative inline-block">
+            <button type="button" onClick={toggle} className="p-1.5 rounded-control text-muted hover:text-ink hover:bg-raised align-middle" aria-haspopup="menu" aria-expanded={!!open} aria-label={`Más acciones para ${user.name}`}>
+                <Icon name="more" className="w-4 h-4" />
+            </button>
+            {open && (
+                <div role="menu" style={{ position: 'fixed', ...open }} className="z-50 w-56 bg-surface border border-line rounded-control shadow-pop py-1 text-left">
+                    {items.map(([kind, label, icon]) => (
+                        <button key={kind} type="button" role="menuitem" onClick={() => { setOpen(null); onPick(kind); }}
+                                className={cx('w-full flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-raised', kind === 'delete' && 'text-danger')}>
+                            <Icon name={icon} className="w-4 h-4" />{label}
+                        </button>
+                    ))}
+                </div>
+            )}
+        </span>
+    );
+}
+
+const ACTIONS = {
+    disconnect: {
+        title: 'Cerrar sus sesiones',
+        text: (u) => <>Se cerrará la sesión de <strong>{u.name}</strong> en todos sus dispositivos{u.sessions ? ` (${u.sessions} abierta${u.sessions > 1 ? 's' : ''})` : ''}. Podrá volver a ingresar con su contraseña.</>,
+        button: 'Cerrar sesiones', variant: 'dark', method: 'post', route: 'users.disconnect',
+    },
+    block: {
+        title: (u) => (u.active ? 'Bloquear acceso' : 'Desbloquear acceso'),
+        text: (u) => (u.active
+            ? <><strong>{u.name}</strong> saldrá del panel al instante y no podrá ingresar hasta que lo desbloquees. Sus leads y chats se mantienen.</>
+            : <><strong>{u.name}</strong> podrá volver a ingresar con su contraseña.</>),
+        button: (u) => (u.active ? 'Bloquear' : 'Desbloquear'), variant: (u) => (u.active ? 'danger' : 'primary'), method: 'post', route: 'users.block',
+    },
+    'two-factor': {
+        title: 'Quitar doble factor',
+        text: (u) => <>Úsalo si <strong>{u.name}</strong> perdió su celular o sus códigos. Podrá ingresar solo con su contraseña y luego volver a activarlo en «Mi perfil». También se cerrarán sus sesiones.</>,
+        button: 'Quitar doble factor', variant: 'danger', method: 'delete', route: 'users.two-factor',
+    },
+    delete: {
+        title: 'Eliminar usuario',
+        text: (u) => <>¿Eliminar a <strong>{u.name}</strong>? Sus leads y conversaciones vuelven a la bolsa. No se puede deshacer.</>,
+        button: 'Eliminar', variant: 'danger', method: 'delete', route: 'users.destroy',
+    },
+};
+
+function ActionModal({ user, kind, onClose }) {
+    const a = ACTIONS[kind];
+    const val = (x) => (typeof x === 'function' ? x(user) : x);
+    const [busy, setBusy] = useState(false);
+    const opts = { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false), onSuccess: onClose };
+    const run = () => (a.method === 'delete' ? router.delete(route(a.route, user.id), opts) : router.post(route(a.route, user.id), {}, opts));
+    return (
+        <Modal open onClose={onClose} title={val(a.title)} size="sm"
+               footer={<><Button variant="quiet" onClick={onClose}>Cancelar</Button><Button variant={val(a.variant)} loading={busy} onClick={run}>{val(a.button)}</Button></>}>
+            <p className="text-sm">{a.text(user)}</p>
         </Modal>
     );
 }

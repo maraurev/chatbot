@@ -1,8 +1,9 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
+import TwoFactorCard from '../../components/TwoFactorCard';
 import { Button, Card, Input, Page } from '../../components/ui';
 import { route } from '../../lib/route';
 
-export default function Edit({ user }) {
+export default function Edit({ user, twoFactor, recoveryCodes }) {
     const { auth } = usePage().props;
     const profile = useForm({ name: user.name, email: user.email, current_password: '' });
     const pass = useForm({ current_password: '', password: '', password_confirmation: '' });
@@ -38,6 +39,8 @@ export default function Edit({ user }) {
                         <Button type="submit" variant="dark" loading={pass.processing}>Actualizar contraseña</Button>
                     </form>
                 </Card>
+
+                <TwoFactorCard twoFactor={twoFactor} recoveryCodes={recoveryCodes} />
             </div>
         </Page>
     );

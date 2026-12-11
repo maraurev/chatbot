@@ -41,6 +41,11 @@ Panel para atender clientes por WhatsApp con IA, con varias líneas (números), 
 - **Archivos de hasta 30 MB** con etiquetas. WhatsApp acepta imágenes de hasta 5 MB y audio/video de hasta 16 MB: los audios y videos más pesados se envían como documento.
 - En **XAMPP** sube el límite de PHP en `C:\xampp\php\php.ini` y reinicia Apache: `upload_max_filesize = 32M` y `post_max_size = 32M`.
 
+## Seguridad de acceso
+- **Doble factor (opcional por usuario):** en *Mi perfil → Doble factor* se escanea un QR con Google Authenticator, Microsoft Authenticator, Authy, etc. Desde entonces, al ingresar se pide la contraseña y un código de 6 dígitos (cada código sirve una sola vez). Se entregan 8 **códigos de recuperación** de un solo uso.
+- **El admin, en *Usuarios* (menú ⋯ de cada fila):** cerrar sus sesiones en todos sus dispositivos, bloquear/desbloquear el acceso (sale del panel al instante) y quitar su doble factor si perdió el celular. La tabla muestra quién tiene doble factor y sus sesiones abiertas (con `SESSION_DRIVER=database`).
+- Si el admin cambia la contraseña de un usuario o lo desactiva, también se cierran sus sesiones.
+
 ## Eliminar líneas y perfiles
 - **Línea:** si tiene conversaciones o leads, se elige la línea destino; pasan con todo su historial (si el cliente ya tenía chat en el destino, los mensajes se juntan). Opcionalmente sus asesores pasan también. La línea queda archivada para conservar su consumo de IA y su número queda libre.
 - **Perfil:** se elige el perfil destino; sus líneas y leads pasan a ese perfil. Los datos de los leads se conservan; los campos que el destino no pide se ven en el lead como «otro perfil». No se puede eliminar el último perfil.
