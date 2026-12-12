@@ -15,7 +15,7 @@ class WhatsAppLine extends Model
 
     protected $table = 'whatsapp_lines';
 
-    protected $fillable = ['name', 'display_phone', 'phone_number_id', 'access_token', 'bot_profile_id', 'bot_active', 'active'];
+    protected $fillable = ['name', 'display_phone', 'phone_number_id', 'access_token', 'bot_profile_id', 'returning_profile_id', 'bot_active', 'active'];
 
     protected $hidden = ['access_token'];
 
@@ -28,6 +28,12 @@ class WhatsAppLine extends Model
     public function profile(): BelongsTo
     {
         return $this->belongsTo(BotProfile::class, 'bot_profile_id');
+    }
+
+    /** Perfil para clientes que vuelven y al reactivar el bot (ej. postventa). Si no hay, el normal. */
+    public function returningProfile(): BelongsTo
+    {
+        return $this->belongsTo(BotProfile::class, 'returning_profile_id');
     }
 
     public function users(): BelongsToMany

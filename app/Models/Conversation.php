@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Conversation extends Model
 {
-    protected $fillable = ['contact_id', 'whatsapp_line_id', 'assigned_user_id', 'bot_active', 'last_message_at', 'last_inbound_at', 'summary', 'summary_until_id', 'is_personal'];
+    protected $fillable = ['contact_id', 'whatsapp_line_id', 'assigned_user_id', 'bot_active', 'last_message_at', 'last_inbound_at', 'summary', 'summary_until_id', 'is_personal', 'context_from_id', 'previous_context', 'bot_profile_id'];
 
     protected $casts = [
         'bot_active' => 'boolean',
@@ -85,5 +85,17 @@ class Conversation extends Model
         return $user->isAdmin()
             || (int) $this->assigned_user_id === (int) $user->id
             || ($this->assigned_user_id === null && in_array((int) $this->whatsapp_line_id, $user->lineIds(), true));
+    }
+
+    /** Perfil elegido para esta conversación (al reactivar o por ser cliente que vuelve). */
+    public function profile(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(BotProfile::class, 'bot_profile_id');
+    }
+
+    /** Con qué perfil atiende el bot aquí: el elegido para la conversación o, si no, el de la línea. */
+    public function effectiveProfile(): ?BotProfile
+    {
+        return $this->profile ?? $this->line?->effectiveProfile();
     }
 }

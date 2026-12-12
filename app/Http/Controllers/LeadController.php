@@ -117,6 +117,8 @@ class LeadController extends Controller
                 'updated' => $lead->updated_at?->diffForHumans(),
             ],
             'contact' => $lead->contact ? Present::client($lead->contact) : null,
+            // Para eliminar (solo admin): el lead va amarrado a su conversación
+            'removal' => $request->user()->isAdmin() ? app(\App\Services\ConversationRemover::class)->preview($lead->contact_id, $lead->whatsapp_line_id) : null,
             'ratings' => Present::ratings(),
             'conversation' => $conversation ? [
                 'id' => $conversation->id,
@@ -186,14 +188,6 @@ class LeadController extends Controller
         $assignment->assignLead($lead, $user);
 
         return back()->with('ok', $user ? "Lead asignado a {$user->name}." : 'Lead devuelto a la bolsa.');
-    }
-
-    public function destroy(Request $request, Lead $lead)
-    {
-        abort_unless($request->user()->isAdmin(), 403);
-        $lead->delete();
-
-        return redirect()->route('leads.index')->with('ok', 'Lead eliminado.');
     }
 
     /** Exporta los leads de la pestaña y filtros actuales a CSV (se abre en Excel). */

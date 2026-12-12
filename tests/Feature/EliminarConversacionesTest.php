@@ -50,12 +50,12 @@ class EliminarConversacionesTest extends TestCase
         $this->assertNull(Conversation::find($this->conv->id));
         $this->assertSame(0, Message::count());
         Storage::disk('local')->assertMissing("media/{$this->conv->id}/foto.jpg");
-        $this->assertSame(['ganado'], Lead::pluck('status')->all(), 'Por defecto se borra el lead abierto (el bot empieza de cero); el ganado se conserva');
+        $this->assertSame(0, Lead::count(), 'Conversación y leads van amarrados: se borran todos');
 
         $d = ConversationDeletion::sole();
         $this->assertSame('Pedro', $d->contact_name);
         $this->assertSame(2, $d->messages_count);
-        $this->assertSame(1, $d->leads_deleted);
+        $this->assertSame(2, $d->leads_deleted);
         $this->assertTrue($d->was_client);
         $this->assertSame('Ana', $d->assignee_name);
         $this->assertSame('Administrador', $d->deleted_by_name);
@@ -64,11 +64,18 @@ class EliminarConversacionesTest extends TestCase
             ->assertInertia(fn (Assert $p) => $p->component('Conversations/Deleted')->where('items.data.0.reason', 'Número equivocado, no era cliente nuestro')->where('retentionDays', 120));
     }
 
-    public function test_sin_reiniciar_se_conservan_los_leads_abiertos(): void
+    public function test_eliminar_el_lead_elimina_tambien_su_conversacion(): void
     {
-        $this->actingAs($this->admin)->delete("/conversaciones/{$this->conv->id}", ['reason' => 'Limpieza de chat duplicado', 'reset_leads' => false])->assertSessionHas('ok');
-        $this->assertSame(2, Lead::count());
-        $this->assertSame(0, ConversationDeletion::sole()->leads_deleted);
+        $lead = Lead::where('status', 'nuevo')->first();
+        $this->actingAs($this->admin)->get("/leads/{$lead->id}")
+            ->assertInertia(fn (Assert $p) => $p->where('removal.messages', 2)->where('removal.leads', 2)->where('removal.won', 1));
+
+        $this->actingAs($this->seller)->delete("/leads/{$lead->id}", ['reason' => 'No corresponde'])->assertForbidden();
+        $this->actingAs($this->admin)->delete("/leads/{$lead->id}", ['reason' => 'Lead de prueba interna'])->assertRedirect(route('leads.index'));
+
+        $this->assertSame(0, Lead::count());
+        $this->assertNull(Conversation::find($this->conv->id));
+        $this->assertSame('Lead de prueba interna', ConversationDeletion::sole()->reason);
     }
 
     public function test_si_vuelve_a_escribir_el_bot_empieza_de_cero(): void

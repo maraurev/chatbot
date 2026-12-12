@@ -10,7 +10,7 @@ const fmt = (n) => Number(n).toLocaleString('es-PE');
 export default function LinesIndex({ lines, profiles, users, webhookUrl, defaultProfile }) {
     const [editing, setEditing] = useState(null);
     const [deleting, setDeleting] = useState(null);
-    const blank = { id: null, name: '', display_phone: '', phone_number_id: '', hasToken: false, bot_profile_id: defaultProfile ?? '', bot_active: true, active: true, users: [] };
+    const blank = { id: null, name: '', display_phone: '', phone_number_id: '', hasToken: false, bot_profile_id: defaultProfile ?? '', returning_profile_id: '', bot_active: true, active: true, users: [] };
 
     return (
         <Page title="Líneas de WhatsApp" actions={<Button size="sm" onClick={() => setEditing(blank)}><Icon name="plus" className="w-4 h-4" />Nueva línea</Button>}>
@@ -37,7 +37,7 @@ export default function LinesIndex({ lines, profiles, users, webhookUrl, default
                             {!l.active ? <Chip>Inactiva</Chip> : l.connected ? <Chip tone="brand">Conectada</Chip> : <Chip tone="pool">Sin conectar</Chip>}
                         </div>
                         <dl className="mt-3 space-y-1 text-xs text-muted">
-                            <div>Perfil: <strong className="text-ink">{l.profile ?? '— sin perfil —'}</strong> · Bot {l.bot_active ? 'encendido' : 'apagado'}</div>
+                            <div>Perfil: <strong className="text-ink">{l.profile ?? '— sin perfil —'}</strong>{l.returningProfile && <> · Clientes que vuelven: <strong className="text-ink">{l.returningProfile}</strong></>} · Bot {l.bot_active ? 'encendido' : 'apagado'}</div>
                             <div>Asesores: {l.userNames.join(', ') || 'ninguno'}</div>
                             <div>{fmt(l.conversations)} conversaciones · {fmt(l.leads)} leads</div>
                             <div>IA este mes: {fmt(l.requests)} llamadas · {fmt(l.tokens)} tokens{l.requests > 0 && <> · <strong className="text-ink">{fmt(Math.round(l.tokens / l.requests))}</strong> por llamada</>}</div>
@@ -59,7 +59,7 @@ export default function LinesIndex({ lines, profiles, users, webhookUrl, default
 function LineModal({ line, profiles, users, onClose }) {
     const form = useForm({
         name: line.name, display_phone: line.display_phone ?? '', phone_number_id: line.phone_number_id ?? '', access_token: '', clear_token: false,
-        bot_profile_id: line.bot_profile_id ?? '', bot_active: line.bot_active, active: line.active, users: line.users,
+        bot_profile_id: line.bot_profile_id ?? '', returning_profile_id: line.returning_profile_id ?? '', bot_active: line.bot_active, active: line.active, users: line.users,
     });
     const submit = (e) => {
         e.preventDefault();
@@ -78,6 +78,10 @@ function LineModal({ line, profiles, users, onClose }) {
                 </div>
                 <Input form={form} name="bot_profile_id" as="select" label="Perfil de bot" required hint="Define cómo responde el bot en este número y qué datos del lead pide.">
                     <option value="">Elige un perfil</option>
+                    {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </Input>
+                <Input form={form} name="returning_profile_id" as="select" label="Perfil para clientes que vuelven" hint="Opcional. Atiende a los clientes guardados cuando vuelven a escribir y es el que se propone al reactivar el bot (ej. un perfil de postventa).">
+                    <option value="">El mismo perfil de bot</option>
                     {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </Input>
 

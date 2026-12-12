@@ -6,13 +6,16 @@ import Icon from '../../components/Icon';
 import { StatusChip } from '../../components/lead';
 import { ClientCard, ClientChip, ClientWarning } from '../../components/client';
 import { MicButton, RecorderBar, useVoiceRecorder } from '../../components/VoiceRecorder';
+import RemovalModal from '../../components/RemovalModal';
+import ReactivateModal from '../../components/ReactivateModal';
 import { Button, Card, Chip, Field, Modal } from '../../components/ui';
 import { Page } from '../../components/ui';
 import { route } from '../../lib/route';
 
-export default function ConversationShow({ conversation: c, messages, list, lead, sellers, accept, maxMb, contact, ratings }) {
+export default function ConversationShow({ conversation: c, messages, list, lead, sellers, accept, maxMb, contact, ratings, removal, reactivation }) {
     const { auth } = usePage().props;
-    usePoll(3000, { only: ['conversation', 'messages', 'list', 'lead', 'contact'] });
+    usePoll(3000, { only: ['conversation', 'messages', 'list', 'lead', 'contact', 'removal', 'reactivation'] });
+    const [reactivating, setReactivating] = useState(false);
     const [assignTo, setAssignTo] = useState(c.assigneeId ?? '');
     useEffect(() => setAssignTo(c.assigneeId ?? ''), [c.assigneeId]);
 
@@ -40,6 +43,7 @@ export default function ConversationShow({ conversation: c, messages, list, lead
                                         <ClientChip client={c.client} className="py-0!" />
                                         {c.assignee ? <Chip tone="brand" className="py-0!">{c.assignee}</Chip> : <Chip tone="pool" className="py-0!">En la bolsa</Chip>}
                                         <Chip tone={c.botActive ? 'brand' : 'bg-chat-agent text-ink'} className="py-0!">{c.botActive ? 'Responde el bot' : 'Atiende una persona'}</Chip>
+                                        {c.botActive && c.profileName && <Chip className="py-0!" title="Perfil de bot que atiende esta conversación">{c.profileName}</Chip>}
                                     </>
                                 )}
                             </div>
@@ -49,7 +53,7 @@ export default function ConversationShow({ conversation: c, messages, list, lead
                         )}
                         {!c.personal && c.inPool && <Button variant="pool" size="sm" onClick={() => post('conversations.take')}>Tomar</Button>}
                         {!c.personal && c.canManage && (
-                            <Button variant="quiet" size="sm" onClick={() => post('conversations.toggle')} title={c.botActive ? 'El bot deja de responder y atiendes tú' : 'El bot vuelve a responder'}>
+                            <Button variant="quiet" size="sm" onClick={() => (c.botActive ? post('conversations.toggle') : setReactivating(true))} title={c.botActive ? 'El bot deja de responder y atiendes tú' : 'El bot vuelve a responder'}>
                                 <Icon name={c.botActive ? 'pause' : 'play'} className="w-4 h-4" />{c.botActive ? 'Pausar bot' : 'Reactivar bot'}
                             </Button>
                         )}
@@ -65,7 +69,8 @@ export default function ConversationShow({ conversation: c, messages, list, lead
                     <ChatThread messages={messages} className="h-[calc(100dvh-20rem)] min-h-[320px]" />
                     <Composer c={c} accept={accept} maxMb={maxMb} isAdmin={auth.isAdmin} />
                 </Card>
-                {auth.isAdmin && <DeleteConversationModal open={deleting} onClose={() => setDeleting(false)} c={c} />}
+                {auth.isAdmin && <RemovalModal open={deleting} onClose={() => setDeleting(false)} title="Eliminar conversación" who={c.name} removal={removal} url={route('conversations.destroy', c.id)} />}
+                <ReactivateModal open={reactivating} onClose={() => setReactivating(false)} conversationId={c.id} reactivation={reactivation} />
 
                 <aside className="space-y-6 lg:col-start-2 min-[1500px]:col-start-auto min-[1500px]:sticky min-[1500px]:top-24 grid sm:grid-cols-2 min-[1500px]:grid-cols-1 gap-6 space-y-0! items-start">
                     {!c.personal && (
@@ -184,32 +189,3 @@ function Composer({ c, accept, maxMb, isAdmin }) {
     );
 }
 
-/** Solo administradores: se pide el motivo, que queda en el historial de eliminadas. */
-function DeleteConversationModal({ open, onClose, c }) {
-    const form = useForm({ reason: '', reset_leads: true });
-    useEffect(() => { if (open) form.reset(); }, [open]);
-    const submit = (e) => {
-        e?.preventDefault();
-        form.delete(route('conversations.destroy', c.id), { onSuccess: onClose });
-    };
-    return (
-        <Modal open={open} onClose={onClose} title="Eliminar conversación"
-               footer={<><Button variant="quiet" onClick={onClose}>Cancelar</Button>
-                   <Button variant="danger" onClick={submit} loading={form.processing} disabled={form.data.reason.trim().length < 5}>Eliminar conversación</Button></>}>
-            <form onSubmit={submit} className="space-y-4 text-sm">
-                <p>Se borrarán los mensajes y archivos de la conversación con <strong>{c.name}</strong> en {c.lineLabel}. No se puede deshacer.</p>
-                <label className="flex gap-2.5 items-start rounded-control border border-line px-3 py-2.5 cursor-pointer">
-                    <input type="checkbox" className="mt-0.5" checked={form.data.reset_leads} onChange={(e) => form.setData('reset_leads', e.target.checked)} />
-                    <span>
-                        <span className="font-medium block">Atenderlo como cliente nuevo si vuelve a escribir</span>
-                        <span className="text-muted">Borra también sus leads abiertos en esta línea, para que el bot empiece de cero. Los leads ganados o perdidos se conservan siempre.</span>
-                    </span>
-                </label>
-                {c.client && <p className="text-muted">Sigue guardado como cliente: el bot lo saludará por su nombre. Si no quieres eso, quítalo desde Clientes.</p>}
-                <Field label="Motivo" hint="Queda en Conversaciones › Eliminadas, junto con tu nombre y la fecha." error={form.errors.reason} required>
-                    {(id) => <textarea id={id} rows={3} autoFocus value={form.data.reason} onChange={(e) => form.setData('reason', e.target.value)} className="w-full" placeholder="Ej.: número equivocado, spam, pedido del cliente…" />}
-                </Field>
-            </form>
-        </Modal>
-    );
-}

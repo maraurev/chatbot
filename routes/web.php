@@ -56,10 +56,12 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     Route::middleware('module:leads')->group(function () {
         Route::get('/leads/exportar', [LeadController::class, 'export'])->name('leads.export');
-        Route::resource('leads', LeadController::class)->only(['index', 'show', 'update', 'destroy']);
+        Route::resource('leads', LeadController::class)->only(['index', 'show', 'update']);
         Route::patch('/leads/{lead}/estado', [LeadController::class, 'updateStatus'])->name('leads.status');
         Route::post('/leads/{lead}/tomar', [LeadController::class, 'take'])->name('leads.take');
         Route::post('/leads/{lead}/asignar', [LeadController::class, 'assign'])->name('leads.assign');
+        // Eliminar un lead elimina también su conversación (van amarrados)
+        Route::delete('/leads/{lead}', [\App\Http\Controllers\ConversationDeletionController::class, 'destroyLead'])->name('leads.destroy');
 
         // Clientes recurrentes (los marca una persona después de atenderlos)
         Route::get('/clientes', [\App\Http\Controllers\ClientController::class, 'index'])->name('clients.index');

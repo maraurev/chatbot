@@ -74,6 +74,8 @@ class Reassignment
         return DB::transaction(function () use ($profile, $target) {
             $lines = WhatsAppLine::withTrashed()->where('bot_profile_id', $profile->id)->update(['bot_profile_id' => $target->id]);
             $leads = Lead::where('bot_profile_id', $profile->id)->update(['bot_profile_id' => $target->id]);
+            WhatsAppLine::withTrashed()->where('returning_profile_id', $profile->id)->update(['returning_profile_id' => $target->id]);
+            \App\Models\Conversation::where('bot_profile_id', $profile->id)->update(['bot_profile_id' => $target->id]);
             $profile->delete();
 
             return ['lines' => $lines, 'leads' => $leads];

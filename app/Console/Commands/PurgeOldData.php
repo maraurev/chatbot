@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Storage;
 /**
  * Limpieza automática (corre cada madrugada). Los CLIENTES nunca se tocan.
  * - Archivos (audios, fotos, documentos) de quien no es cliente: después de N días.
- * - Conversaciones completas de quien no es cliente: después de N días sin mensajes (los leads se conservan).
+ * - Conversaciones completas de quien no es cliente: después de N días sin mensajes, con sus leads (salvo los ganados).
  * - Conversaciones personales (familiares): después de unos pocos días.
  * - Historial de conversaciones eliminadas (motivos): después de N días.
  * Cada plazo se cambia en Configuración › Limpieza; 0 = no borrar nunca.
@@ -115,6 +115,11 @@ class PurgeOldData extends Command
         }
         $query->chunkById(100, function ($conversations) {
             $ids = $conversations->pluck('id');
+            // Conversación y leads van amarrados: se van sus leads, salvo los ganados (son ventas registradas)
+            foreach ($conversations as $c) {
+                \App\Models\Lead::where('contact_id', $c->contact_id)->where('whatsapp_line_id', $c->whatsapp_line_id)
+                    ->where('status', '!=', 'ganado')->delete();
+            }
             $this->deleteFiles(Message::whereIn('conversation_id', $ids)->whereNotNull('media_path')->pluck('media_path'));
             foreach ($ids as $id) {
                 Storage::disk('local')->deleteDirectory("media/{$id}");

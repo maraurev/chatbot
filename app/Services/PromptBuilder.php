@@ -30,7 +30,7 @@ class PromptBuilder
      * El orden importa: primero lo fijo (empresa, reglas, catálogo) y al final lo que cambia
      * (resumen, fecha, datos del cliente). Así Gemini reutiliza en caché el inicio del prompt.
      */
-    public function build(Contact $contact, ?Lead $lead, BotProfile $profile, ?string $summary = null): string
+    public function build(Contact $contact, ?Lead $lead, BotProfile $profile, ?string $summary = null, ?string $previous = null): string
     {
         $company = Setting::get('company_name', 'la empresa');
         $p = [];
@@ -112,6 +112,11 @@ Archivos generales:
                 ? "INFORMACIÓN ADICIONAL:\n" . $knowledge->map(fn ($k) => "## {$k->title}\n{$k->content}")->implode("\n\n")
                 : "INFORMACIÓN ADICIONAL (no está en este mensaje; léela con leer_info cuando el tema salga en la conversación):\n"
                     . $knowledge->map(fn ($k) => "- [Info {$k->id}] {$k->title}")->implode("\n");
+        }
+
+        // Nota que deja la reactivación del bot (ver ChatbotService::reactivate)
+        if ($previous) {
+            $p[] = $previous;
         }
 
         if ($summary) {

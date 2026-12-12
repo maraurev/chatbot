@@ -15,7 +15,7 @@ class LineController extends Controller
 {
     public function index()
     {
-        $lines = WhatsAppLine::with(['profile', 'users'])->withCount(['leads', 'conversations'])->orderBy('name')->get();
+        $lines = WhatsAppLine::with(['profile', 'returningProfile', 'users'])->withCount(['leads', 'conversations'])->orderBy('name')->get();
 
         $usage = AiUsage::where('date', '>=', now()->startOfMonth()->toDateString())
             ->selectRaw('whatsapp_line_id, sum(total_tokens) as tokens, sum(requests) as requests')
@@ -29,6 +29,8 @@ class LineController extends Controller
                 'phone_number_id' => $l->phone_number_id,
                 'hasToken' => (bool) $l->access_token,
                 'bot_profile_id' => $l->bot_profile_id,
+                'returning_profile_id' => $l->returning_profile_id,
+                'returningProfile' => $l->returningProfile?->name,
                 'profile' => $l->profile?->name,
                 'bot_active' => $l->bot_active,
                 'active' => $l->active,
@@ -96,6 +98,7 @@ class LineController extends Controller
             'phone_number_id' => ['nullable', 'string', 'max:50', Rule::unique('whatsapp_lines', 'phone_number_id')->ignore($line?->id)],
             'access_token' => ['nullable', 'string'],
             'bot_profile_id' => ['required', 'exists:bot_profiles,id'],
+            'returning_profile_id' => ['nullable', 'exists:bot_profiles,id'],
             'users' => ['nullable', 'array'],
             'users.*' => ['integer', 'exists:users,id'],
         ], [
@@ -106,7 +109,8 @@ class LineController extends Controller
         unset($data['users']);
         $data['bot_active'] = $request->boolean('bot_active');
         $data['active'] = $request->boolean('active');
-        $data['phone_number_id'] = $data['phone_number_id'] ?: null;
+        $data['phone_number_id'] = ($data['phone_number_id'] ?? null) ?: null;
+        $data['returning_profile_id'] = $data['returning_profile_id'] ?? null ?: null;
 
         // Token vacío = conservar el actual (o borrarlo si se marcó la casilla)
         if (empty($data['access_token'])) {

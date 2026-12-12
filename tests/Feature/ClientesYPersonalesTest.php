@@ -227,7 +227,7 @@ class ClientesYPersonalesTest extends TestCase
 
         $this->assertNull(Conversation::find($oldProspect->id), 'Prospecto sin actividad 200 días: se borra');
         Storage::disk('local')->assertMissing("media/{$oldProspect->id}/a.ogg");
-        $this->assertSame(5, Lead::count(), 'Los leads se conservan siempre');
+        $this->assertSame(3, Lead::count(), 'Con las conversaciones viejas se van sus leads (salvo los ganados); los del cliente se quedan');
 
         $this->assertNotNull(Conversation::find($oldClient->id), 'Cliente: nunca se toca');
         Storage::disk('local')->assertExists("media/{$oldClient->id}/a.ogg");

@@ -66,9 +66,18 @@ class ConversationController extends Controller
                 'assigneeId' => $c->assigned_user_id,
                 'windowClosed' => $c->contact->channel === 'whatsapp' && ! $c->withinServiceWindow(),
                 'canManage' => $this->canManage($user, $c),
+                'profileName' => $c->effectiveProfile()?->name,
             ],
             'messages' => $c->messages->map(fn ($m) => Present::message($m)),
             'contact' => Present::client($c->contact) + ['requests' => $c->contact->leads()->count()],
+            // Para eliminar (solo admin): qué se borra junto con la conversación
+            'removal' => $request->user()->isAdmin() ? app(\App\Services\ConversationRemover::class)->preview($c->contact_id, $c->whatsapp_line_id) : null,
+            // Para reactivar el bot: perfiles y el pedido abierto (si hay)
+            'reactivation' => $c->bot_active || $c->is_personal ? null : [
+                'profiles' => \App\Models\BotProfile::orderBy('name')->get(['id', 'name']),
+                'defaultProfileId' => $c->line?->returning_profile_id ?? $c->bot_profile_id ?? $c->line?->bot_profile_id,
+                'openLead' => ($open = app(\App\Services\ChatbotService::class)->openLead($c)) ? ['interest' => $open->interest, 'status' => $open->status, 'statusLabel' => $open->statusLabel()] : null,
+            ],
             'ratings' => Present::ratings(),
             'list' => $list->map(fn ($x) => Present::conversationItem($x)),
             'lead' => $lead ? [
@@ -170,9 +179,24 @@ class ConversationController extends Controller
     {
         abort_unless($this->canManage($request->user(), $conversation), 403);
 
-        $conversation->update(['bot_active' => ! $conversation->bot_active]);
+        if ($conversation->bot_active) {
+            $conversation->update(['bot_active' => false]);
 
-        return back()->with('ok', $conversation->bot_active ? 'Bot reactivado.' : 'Bot pausado: ahora atiende un humano.');
+            return back()->with('ok', 'Bot pausado: ahora atiende un humano.');
+        }
+
+        // Reactivar: cerrar el capítulo anterior y elegir con qué perfil sigue
+        $data = $request->validate([
+            'profile_id' => ['nullable', 'integer', 'exists:bot_profiles,id'],
+            'outcome' => ['nullable', 'in:ganado,perdido,abierto'],
+        ]);
+        app(\App\Services\ChatbotService::class)->reactivate(
+            $conversation,
+            ! empty($data['profile_id']) ? \App\Models\BotProfile::find($data['profile_id']) : null,
+            $data['outcome'] ?? null,
+        );
+
+        return back()->with('ok', 'Bot reactivado: atenderá los mensajes nuevos sin repetir lo anterior.');
     }
 
     public function take(Request $request, Conversation $conversation, LeadAssignment $assignment)

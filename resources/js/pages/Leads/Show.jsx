@@ -4,15 +4,16 @@ import ChatThread from '../../components/Chat';
 import { StatusChip, takeLead } from '../../components/lead';
 import { ClientChip, ClientModal, ClientWarning } from '../../components/client';
 import Icon from '../../components/Icon';
+import RemovalModal from '../../components/RemovalModal';
 import SaveBar from '../../components/SaveBar';
 import { Button, Card, Chip, cx, Field, Input, Modal, Page } from '../../components/ui';
 import { route } from '../../lib/route';
 
-export default function LeadShow({ lead, conversation, fields, otherData, canManage, sellers, contact, ratings }) {
+export default function LeadShow({ lead, conversation, fields, otherData, canManage, sellers, contact, ratings, removal }) {
     const { auth, statuses } = usePage().props;
     usePoll(5000, { only: ['lead', 'conversation', 'contact'] });
     const [clientOpen, setClientOpen] = useState(false);
-    const [confirm, setConfirm] = useState(false);
+    const [deleting, setDeleting] = useState(false);
     const [assignTo, setAssignTo] = useState(lead.assigneeId ?? '');
 
     const form = useForm({
@@ -64,6 +65,7 @@ export default function LeadShow({ lead, conversation, fields, otherData, canMan
                 {lead.summary && <p className="mt-4 text-[15px] leading-relaxed max-w-3xl">{lead.summary}</p>}
                 <ClientWarning contact={contact} className="mt-4" />
             </Card>
+            <RemovalModal open={deleting} onClose={() => setDeleting(false)} title="Eliminar lead" who={lead.name || lead.phone} removal={removal} url={route('leads.destroy', lead.id)} />
             {contact && <ClientModal open={clientOpen} onClose={() => setClientOpen(false)} contact={contact} ratings={ratings} suggestedName={lead.name} />}
 
             <div className="grid lg:grid-cols-5 gap-6">
@@ -108,16 +110,12 @@ export default function LeadShow({ lead, conversation, fields, otherData, canMan
                         </div>
                         <ChatThread messages={conversation?.messages ?? []} className="h-[55vh]" />
                     </Card>
-                    {auth.isAdmin && <div className="text-right"><button type="button" onClick={() => setConfirm(true)} className="text-sm font-medium text-danger hover:underline">Eliminar lead</button></div>}
+                    {removal && <div className="text-right"><button type="button" onClick={() => setDeleting(true)} className="text-sm font-medium text-danger hover:underline">Eliminar lead y su conversación</button></div>}
                 </div>
             </div>
 
             {canManage && <SaveBar form={form} submit={submit} label="Cambios sin guardar en el lead" />}
 
-            <Modal open={confirm} onClose={() => setConfirm(false)} title="Eliminar lead" size="sm"
-                   footer={<><Button variant="quiet" onClick={() => setConfirm(false)}>Cancelar</Button><Button variant="danger" onClick={() => router.delete(route('leads.destroy', lead.id))}>Eliminar</Button></>}>
-                <p className="text-sm">Se eliminará el lead de <strong>{title}</strong>. La conversación se conserva. No se puede deshacer.</p>
-            </Modal>
         </Page>
     );
 }
