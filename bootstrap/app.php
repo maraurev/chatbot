@@ -33,11 +33,44 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        // Sesión vencida (419) en el panel: volver a la pantalla con un aviso, sin la página de error
+        // En el panel (Inertia) nunca mostramos páginas de error técnicas: aviso en palabras simples
+        // y a una pantalla que sí existe. Ej.: se eliminó la última conversación mientras la pantalla
+        // seguía actualizándose sola, u otro admin borró lo que estabas viendo.
         $exceptions->respond(function ($response, $e, $request) {
-            if ($response->getStatusCode() === 419 && $request->header('X-Inertia')) {
-                return back()->with('error', 'La sesión expiró. Vuelve a intentarlo.');
+            if (! $request->header('X-Inertia')) {
+                return $response;
             }
-            return $response;
+            $status = $response->getStatusCode();
+            $message = match (true) {
+                $status === 419 => 'La sesión expiró. Vuelve a intentarlo.',
+                $status === 404 => 'Eso ya no existe: pudo haber sido eliminado.',
+                $status === 403 => 'No tienes permiso para hacer eso.',
+                $status === 429 => 'Demasiados intentos seguidos. Espera un momento.',
+                $status >= 500 && ! config('app.debug') => 'Algo salió mal. Vuelve a intentarlo en un momento.',
+                default => null,
+            };
+            if (! $message) {
+                return $response;
+            }
+
+            // A dónde volver sin caer otra vez en el error
+            $current = '/' . trim($request->path(), '/');
+            $parent = preg_replace('#/[^/]+$#', '', $current) ?: '/';
+            $referer = $request->headers->get('referer');
+            $refererPath = $referer ? (parse_url($referer, PHP_URL_PATH) ?: '/') : null;
+
+            $target = match (true) {
+                // la pantalla actual es la que ya no existe (o se actualizaba sola): subir un nivel
+                $request->isMethod('GET') => $parent,
+                $refererPath && $refererPath !== $current => $referer,
+                default => $parent,
+            };
+
+            // Nunca redirigir a la misma pantalla que falló (evita bucles); ahí avisa el navegador
+            if ((parse_url($target, PHP_URL_PATH) ?: '/') === $current) {
+                return $response;
+            }
+
+            return redirect($target)->with('error', $message);
         });
     })->create();

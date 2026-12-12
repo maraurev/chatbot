@@ -89,6 +89,22 @@ class EliminarConversacionesTest extends TestCase
         $this->assertSame('Otro error raro', \App\Support\Present::sendError('Otro error raro'));
     }
 
+    public function test_sin_pantallas_de_error_404_en_el_panel(): void
+    {
+        $id = $this->conv->id;
+        $this->actingAs($this->admin)->delete("/conversaciones/{$id}", ['reason' => 'Prueba terminada']);
+        $inertia = ['X-Inertia' => 'true', 'X-Inertia-Version' => '', 'X-Requested-With' => 'XMLHttpRequest'];
+
+        // La pantalla seguía actualizándose sola (o un segundo clic): aviso amable y a la lista
+        $this->actingAs($this->admin)->get("/conversaciones/{$id}", $inertia + ['X-Inertia-Partial-Data' => 'messages', 'X-Inertia-Partial-Component' => 'Conversations/Show'])
+            ->assertRedirect('/conversaciones')->assertSessionHas('error', 'Eso ya no existe: pudo haber sido eliminado.');
+        $this->actingAs($this->admin)->delete("/conversaciones/{$id}", ['reason' => 'doble clic'], $inertia + ['Referer' => url('/conversaciones')])
+            ->assertRedirect(url('/conversaciones'));
+
+        // Fuera del panel (enlaces directos, bots) sigue siendo un 404 normal
+        $this->actingAs($this->admin)->get("/conversaciones/{$id}")->assertNotFound();
+    }
+
     public function test_el_motivo_es_obligatorio(): void
     {
         $this->actingAs($this->admin)->delete("/conversaciones/{$this->conv->id}", ['reason' => ' '])->assertSessionHasErrors('reason');

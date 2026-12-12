@@ -1,10 +1,37 @@
 import '../css/app.css';
-import { createInertiaApp } from '@inertiajs/react';
+import { createInertiaApp, router } from '@inertiajs/react';
+import { toast } from './components/Toasts';
 import { createRoot } from 'react-dom/client';
 import AppLayout from './layouts/AppLayout';
 
 // Cada pantalla se carga por separado (la primera visita descarga solo lo que necesita)
 const pages = import.meta.glob('./pages/**/*.jsx');
+
+// Red de seguridad: nunca mostrar la ventana con la página de error técnica (404, 500, 502 durante un deploy…).
+// El servidor ya responde con un aviso amable; si algo se escapa, aquí se convierte en un aviso simple.
+const ERRORS = {
+    403: 'No tienes permiso para hacer eso.',
+    404: 'Eso ya no existe: pudo haber sido eliminado.',
+    419: 'La sesión expiró. Recarga la página.',
+    429: 'Demasiados intentos seguidos. Espera un momento.',
+};
+// Sin repetir el mismo aviso cada pocos segundos (las pantallas se actualizan solas)
+let last = { text: '', at: 0 };
+const warn = (text) => {
+    if (text === last.text && Date.now() - last.at < 15000) return;
+    last = { text, at: Date.now() };
+    toast(text, 'error');
+};
+router.on('httpException', (event) => {
+    const status = event.detail.response?.status;
+    if (import.meta.env.DEV && status >= 500) return; // en desarrollo se ve el error completo
+    event.preventDefault();
+    warn(ERRORS[status] ?? 'Algo salió mal. Vuelve a intentarlo en un momento.');
+});
+router.on('networkError', (event) => {
+    event.preventDefault();
+    warn('No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.');
+});
 
 createInertiaApp({
     title: (title) => (title ? `${title} · AndeanBot` : 'AndeanBot'),
