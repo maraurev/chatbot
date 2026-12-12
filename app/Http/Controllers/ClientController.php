@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Support\Present;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
@@ -22,11 +23,11 @@ class ClientController extends Controller
     {
         $user = $request->user();
 
-        $clients = $this->filtered($request)
-            ->with('leads:id,contact_id,data')
-            ->paginate(25)->withQueryString();
+        $profile = app(\App\Services\ClientProfile::class);
+        $clients = $this->filtered($request)->paginate(25)->withQueryString();
 
-        $clients->getCollection()->transform(fn (Contact $c) => Present::client($c) + $c->leadDetails() + [
+        $clients->getCollection()->transform(fn (Contact $c) => Present::client($c) + [
+            'data' => $profile->values($c),
             'requests' => $c->leads_count,
             'won' => $c->won_count,
             'lastContact' => $c->conversations_max_last_message_at ? \Illuminate\Support\Carbon::parse($c->conversations_max_last_message_at)->diffForHumans() : null,
@@ -38,24 +39,87 @@ class ClientController extends Controller
             'filters' => $request->only(['q', 'calificacion']),
             'total' => $this->visible($user)->count(),
             'stats' => $this->stats($user),
+            'fields' => $this->fieldsForUi(),
+            'fieldTypes' => \App\Models\ClientField::TYPES,
         ]);
+    }
+
+    private function fieldsForUi(): array
+    {
+        return \App\Models\ClientField::ordered()->map(fn ($f) => $f->only('id', 'label', 'key', 'type', 'options', 'visible_to_bot'))->all();
+    }
+
+    /** Editar la ficha del cliente a mano (lo manual nunca se sobrescribe con lo detectado). */
+    public function updateData(Request $request, Contact $contact, \App\Services\ClientProfile $profile)
+    {
+        abort_unless($contact->is_client && $this->canSee($request->user(), $contact), 404);
+        $input = (array) $request->input('data', []);
+        $errors = [];
+
+        foreach ($profile->fields() as $f) {
+            if (! array_key_exists($f->key, $input)) {
+                continue;
+            }
+            $value = $input[$f->key];
+            if (trim((string) $value) !== '' && $profile->normalize($f, $value) === null) {
+                $errors["data.{$f->key}"] = match ($f->type) {
+                    'email' => 'Escribe un correo válido.',
+                    'document' => 'El RUC tiene 11 dígitos y el DNI 8.',
+                    'phone' => 'Escribe un teléfono válido.',
+                    'number' => 'Escribe un número.',
+                    'date' => 'Escribe una fecha válida.',
+                    'select' => 'Elige una de las opciones.',
+                    default => 'Valor no válido.',
+                };
+                continue;
+            }
+            $profile->set($contact, $f, $value, 'manual');
+        }
+        if ($errors) {
+            return back()->withErrors($errors);
+        }
+        if ($request->filled('name')) {
+            $contact->name = Str::limit($request->input('name'), 255, '');
+        }
+        $contact->save();
+
+        return back()->with('ok', 'Ficha del cliente guardada.');
+    }
+
+    /** Botón "Detectar con IA": completa las columnas vacías leyendo la conversación. */
+    public function detect(Request $request, Contact $contact, \App\Services\ClientProfile $profile)
+    {
+        abort_unless($contact->is_client && $this->canSee($request->user(), $contact), 404);
+        $free = $profile->autofill($contact);
+        try {
+            $ai = $profile->detectWithAi($contact->fresh());
+        } catch (\Throwable $e) {
+            report($e);
+
+            return back()->with('error', 'La IA no pudo revisar la conversación ahora. Inténtalo en un momento.' . ($free ? " Igual se completaron {$free} datos." : ''));
+        }
+        $n = $free + $ai;
+
+        return back()->with($n ? 'ok' : 'error', $n
+            ? "Se completaron {$n} " . ($n === 1 ? 'dato' : 'datos') . '. Revisa que estén bien.'
+            : 'No encontré datos nuevos en la conversación. Puedes escribirlos a mano.');
     }
 
     /** Excel (CSV) con los clientes de los filtros actuales. */
     public function export(Request $request)
     {
         $clients = $this->filtered($request)->with('leads:id,contact_id,data,interest,status,created_at')->get();
+        $fields = \App\Models\ClientField::ordered();
         $name = 'clientes-' . now()->format('Y-m-d') . '.csv';
 
-        return response()->streamDownload(function () use ($clients) {
+        return response()->streamDownload(function () use ($clients, $fields) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF"); // BOM para que Excel lea tildes
-            fputcsv($out, ['Nombre', 'Teléfono', 'Correo', 'RUC / DNI', 'Calificación', 'Cliente desde', 'Pedidos', 'Concretados', 'Último pedido', 'Fecha último pedido', 'Último contacto', 'Notas'], ';');
+            fputcsv($out, ['Nombre', 'Teléfono', ...$fields->pluck('label')->all(), 'Calificación', 'Cliente desde', 'Pedidos', 'Concretados', 'Último pedido', 'Fecha último pedido', 'Último contacto', 'Notas'], ';');
             foreach ($clients as $c) {
-                $details = $c->leadDetails();
                 $last = $c->leads->sortByDesc('id')->first();
                 fputcsv($out, [
-                    $c->name, $c->phone, $details['email'], $details['document'], $c->ratingLabel() ?? 'Sin calificar',
+                    $c->name, $c->phone, ...$fields->map(fn ($f) => $c->client_data[$f->key]['v'] ?? null)->all(), $c->ratingLabel() ?? 'Sin calificar',
                     $c->client_since?->format('d/m/Y'), $c->leads_count, $c->won_count,
                     $last?->interest, $last?->created_at?->format('d/m/Y'),
                     $c->conversations_max_last_message_at ? \Illuminate\Support\Carbon::parse($c->conversations_max_last_message_at)->format('d/m/Y H:i') : null,
@@ -132,7 +196,8 @@ class ClientController extends Controller
         $conversations = $contact->conversations()->visibleTo($user)->with('line', 'assignee')->orderByDesc('last_message_at')->get();
 
         return Inertia::render('Clients/Show', [
-            'client' => Present::client($contact->load('markedBy')) + $contact->leadDetails() + [
+            'fields' => $this->fieldsForUi(),
+            'client' => Present::client($contact->load('markedBy')) + ['data' => app(\App\Services\ClientProfile::class)->values($contact)] + [
                 'markedBy' => $contact->markedBy?->name,
                 'channel' => $contact->channel,
             ],
@@ -193,6 +258,7 @@ class ClientController extends Controller
         $contact->save();
         if ($new) {
             $contact->syncPersonalConversations();
+            app(\App\Services\ClientProfile::class)->autofill($contact); // correo, RUC… de sus pedidos y mensajes
         }
 
         return back()->with('ok', $new ? 'Guardado como cliente. El bot lo reconocerá cuando vuelva a escribir.' : 'Cliente actualizado.');

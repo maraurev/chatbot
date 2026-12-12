@@ -66,6 +66,13 @@ Route::middleware(['auth', 'active'])->group(function () {
         // Clientes recurrentes (los marca una persona después de atenderlos)
         Route::get('/clientes', [\App\Http\Controllers\ClientController::class, 'index'])->name('clients.index');
         Route::get('/clientes/exportar', [\App\Http\Controllers\ClientController::class, 'export'])->name('clients.export');
+        // Ficha del cliente: columnas propias (solo admin), edición manual y detección con IA
+        Route::post('/clientes/columnas', [\App\Http\Controllers\ClientFieldController::class, 'store'])->name('client-fields.store');
+        Route::put('/clientes/columnas/{field}', [\App\Http\Controllers\ClientFieldController::class, 'update'])->name('client-fields.update');
+        Route::post('/clientes/columnas/{field}/mover', [\App\Http\Controllers\ClientFieldController::class, 'move'])->name('client-fields.move');
+        Route::delete('/clientes/columnas/{field}', [\App\Http\Controllers\ClientFieldController::class, 'destroy'])->name('client-fields.destroy');
+        Route::put('/clientes/{contact}/datos', [\App\Http\Controllers\ClientController::class, 'updateData'])->name('clients.data');
+        Route::post('/clientes/{contact}/detectar', [\App\Http\Controllers\ClientController::class, 'detect'])->name('clients.detect');
         Route::get('/clientes/{contact}', [\App\Http\Controllers\ClientController::class, 'show'])->name('clients.show');
     });
 

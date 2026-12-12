@@ -45,6 +45,9 @@ export default function ConversationsIndex({ conversations, lines, sellers, filt
                                 {sellers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                             </select>
                         )}
+                        {['q', 'linea', 'vendedor', 'filtro'].some((k) => filters[k]) && (
+                            <button type="button" className="col-span-2 text-xs text-muted hover:text-ink text-right" onClick={() => { setQ(''); router.get(route('conversations.index'), {}, { preserveState: true, replace: true }); }}>Limpiar filtros</button>
+                        )}
                     </div>
                     {filters.filtro === 'personales' && <p className="px-4 py-2 text-xs text-muted border-b border-line bg-raised">Familiares y conocidos: el bot no los atiende. Administra la lista en Números personales.</p>}
                     <ConversationList items={conversations.data} />

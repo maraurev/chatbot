@@ -12,13 +12,14 @@ class Contact extends Model
     protected $fillable = [
         'phone', 'name', 'channel',
         'is_client', 'client_rating', 'client_notes', 'client_since', 'client_marked_by',
-        'personal_mode', 'personal_note', 'personal_lines',
+        'personal_mode', 'personal_note', 'personal_lines', 'client_data',
     ];
 
     protected $casts = [
         'is_client' => 'boolean',
         'client_since' => 'datetime',
         'personal_lines' => 'array',
+        'client_data' => 'array',
     ];
 
     /** Calificación que pone el equipo. La IA nunca la ve. */

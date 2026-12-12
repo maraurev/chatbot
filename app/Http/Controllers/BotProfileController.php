@@ -68,7 +68,7 @@ class BotProfileController extends Controller
         $profile->load('fields', 'lines');
 
         return Inertia::render('Profiles/Edit', [
-            'profile' => $profile->only('id', 'name', 'description', 'tone', 'welcome', 'instructions', 'fallback_message', 'catalog_mode', 'knowledge_mode')
+            'profile' => $profile->only('id', 'name', 'description', 'tone', 'welcome', 'instructions', 'fallback_message', 'catalog_mode', 'knowledge_mode', 'use_client_profile')
                 + ['catalog_categories' => $profile->categoryIds(), 'knowledge_ids' => array_map('intval', (array) $profile->knowledge_ids),
                    'lines' => $profile->lines->pluck('name')],
             'fields' => $profile->fields->map->only('id', 'key', 'label', 'type', 'ai_hint', 'required', 'active', 'sort')->values(),
@@ -97,6 +97,7 @@ class BotProfileController extends Controller
             'knowledge_ids' => ['nullable', 'array'],
             'knowledge_ids.*' => ['integer'],
         ]);
+        $data['use_client_profile'] = $request->boolean('use_client_profile');
 
         $data['catalog_categories'] = array_map('intval', array_values($data['catalog_categories'] ?? []));
         $data['knowledge_ids'] = array_map('intval', $data['knowledge_ids'] ?? []);

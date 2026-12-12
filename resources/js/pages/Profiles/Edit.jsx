@@ -3,7 +3,7 @@ import { useState } from 'react';
 import Icon from '../../components/Icon';
 import { flatten } from '../../components/CategoryTree';
 import SaveBar from '../../components/SaveBar';
-import { Button, Card, cx, Input, Modal, Page } from '../../components/ui';
+import { Button, Card, cx, Input, Modal, Page, Toggle } from '../../components/ui';
 import { route } from '../../lib/route';
 import { CatalogModeOptions, SourceOptions } from './Index';
 
@@ -13,6 +13,7 @@ export default function ProfileEdit({ profile, fields, categoryTree, knowledge, 
         instructions: profile.instructions ?? '', fallback_message: profile.fallback_message ?? '',
         catalog_mode: profile.catalog_mode, catalog_categories: profile.catalog_categories,
         knowledge_mode: profile.knowledge_mode, knowledge_ids: profile.knowledge_ids,
+        use_client_profile: !!profile.use_client_profile,
     });
     const submit = (onSuccess) => form.put(route('profiles.update', profile.id), { preserveScroll: true, onSuccess });
     const toggle = (key, v) => form.setData(key, form.data[key].includes(v) ? form.data[key].filter((x) => x !== v) : [...form.data[key], v]);
@@ -71,6 +72,11 @@ export default function ProfileEdit({ profile, fields, categoryTree, knowledge, 
                                     {knowledge.map((k) => <label key={k.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.data.knowledge_ids.includes(k.id)} onChange={() => toggle('knowledge_ids', k.id)} /> {k.title}</label>)}
                                 </div>
                             )}
+                        </div>
+                        <div className="sm:col-span-2 rounded-control border border-line p-4">
+                            <Toggle checked={form.data.use_client_profile} onChange={(v) => form.setData('use_client_profile', v)}
+                                    label="Usar la ficha del cliente al atender"
+                                    hint="Con clientes guardados, el bot ve sus datos (las columnas que el bot puede ver), cuántas atenciones tuvo, cuántas concretó, sus reclamos y su calificación. Nunca se lo menciona al cliente; las notas internas del equipo no se le envían." />
                         </div>
                     </form>
                     <SaveBar form={form} submit={submit} label="Cambios sin guardar en el perfil" />

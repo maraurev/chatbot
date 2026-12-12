@@ -1,6 +1,7 @@
 import '../css/app.css';
 import { createInertiaApp, router } from '@inertiajs/react';
 import { toast } from './components/Toasts';
+import { setupRememberedFilters } from './lib/remember';
 import { createRoot } from 'react-dom/client';
 import AppLayout from './layouts/AppLayout';
 
@@ -44,6 +45,7 @@ createInertiaApp({
         return component;
     },
     setup({ el, App, props }) {
+        setupRememberedFilters(props.initialPage); // pestañas, filtros y fechas recordados
         createRoot(el).render(<App {...props} />);
     },
     progress: { color: 'rgb(17 105 79)', delay: 200 },

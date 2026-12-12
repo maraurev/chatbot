@@ -84,6 +84,14 @@ Cada contacto es de uno de tres tipos:
 
 **Limpieza automática** (`php artisan app:limpiar`, cada día a las 04:10 con el cron de `schedule:run`; plazos en Configuración › Limpieza, 0 = nunca): archivos de no clientes a los 90 días, conversaciones de no clientes sin movimiento a los 180 días (los leads se conservan), conversaciones personales a los 7 días, historial de eliminadas a los 120 días. Los clientes nunca se borran. `--dry-run` solo cuenta.
 
+## Ficha del cliente
+
+En *Clientes › Columnas* (solo admin) se crean columnas propias (RUC/DNI y Correo vienen de inicio): texto, número, fecha, correo, teléfono, RUC/DNI o lista. Se completan solas, sin IA, desde los datos de sus pedidos y, para correo/RUC/DNI/teléfono, desde sus mensajes; las demás con el botón **Detectar con IA** en la ficha o a mano. Lo que escribe una persona nunca se sobrescribe (un punto azul/violeta marca lo detectado). Las columnas salen en la exportación.
+
+En cada perfil de bot, **Usar la ficha del cliente al atender** le da al bot los datos (solo columnas marcadas «el bot puede verla»), su historial en números y su calificación, con la instrucción de no mencionarlos nunca. Las notas internas no se envían.
+
+Las pantallas con pestañas o filtros (Leads, Conversaciones, Clientes, Catálogo, Configuración…) recuerdan lo último elegido en cada navegador; «Limpiar filtros» lo borra.
+
 ## Reactivar el bot
 
 Cuando un asesor atiende, el bot se pausa en esa conversación. Al pulsar **Reactivar bot** siempre se pregunta, primero, cómo terminó la atención (se concretó / no se concretó / fue un reclamo / fue una observación; o sigue abierto si hay un pedido en curso) y, después, con qué perfil sigue atendiendo. La respuesta queda en el lead de esa atención (si no hubo lead, se crea uno) y alimenta las estadísticas de Clientes. El bot deja de leer los mensajes de la atención anterior y recibe solo una nota corta de cómo terminó: no repite la derivación y gasta menos tokens.

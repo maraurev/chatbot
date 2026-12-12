@@ -127,6 +127,10 @@ Archivos generales:
 
         if ($contact->is_client) {
             $p[] = $this->clientSection($contact, $lead, $company);
+            // Permiso del perfil: ficha completa (datos, historial en números y calificación)
+            if ($profile->use_client_profile) {
+                $p[] = $this->clientProfileSection($contact);
+            }
         }
 
         if ($lead) {
@@ -177,6 +181,38 @@ Archivos generales:
         if ($data) {
             $txt .= "\nDatos de pedidos anteriores (confírmalos si aplican al nuevo pedido):\n" . collect($data)->take(12)->map(fn ($v, $k) => "- {$k}: {$v}")->implode("\n");
         }
+
+        return $txt;
+    }
+
+    /**
+     * Ficha del cliente (solo si el perfil tiene el permiso). La calificación va con la instrucción
+     * de no mencionarla nunca al cliente; las notas internas del equipo no se envían.
+     */
+    private function clientProfileSection(Contact $contact): string
+    {
+        $data = app(\App\Services\ClientProfile::class)->forBot($contact);
+        $counts = $contact->leads()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status');
+        $total = $counts->sum();
+        $parts = array_filter([
+            'atenciones: ' . $total,
+            ($counts['ganado'] ?? 0) ? 'concretadas: ' . $counts['ganado'] : null,
+            ($counts['perdido'] ?? 0) ? 'no concretadas: ' . $counts['perdido'] : null,
+            ($counts['reclamo'] ?? 0) ? 'reclamos: ' . $counts['reclamo'] : null,
+            ($counts['observacion'] ?? 0) ? 'observaciones: ' . $counts['observacion'] : null,
+        ]);
+
+        $txt = "FICHA DEL CLIENTE (confidencial, para atenderlo mejor):\nHistorial: " . implode(', ', $parts) . '.';
+        if ($data) {
+            $txt .= "\nDatos registrados (úsalos; no se los vuelvas a pedir, salvo para confirmar si cambiaron):\n" . implode("\n", $data);
+        }
+        if ($rating = $contact->ratingLabel()) {
+            $txt .= "\nCalificación interna: {$rating}.";
+            $txt .= $contact->client_rating === 'malo'
+                ? ' Trátalo con la misma amabilidad, pero no ofrezcas crédito, descuentos ni condiciones especiales: si los pide, deriva a un asesor.'
+                : ($contact->client_rating === 'bueno' ? ' Es un cliente valioso: atiéndelo con prioridad y cercanía.' : '');
+        }
+        $txt .= "\nNunca menciones al cliente su calificación, sus estadísticas ni que tienes una ficha suya.";
 
         return $txt;
     }

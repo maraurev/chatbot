@@ -51,6 +51,15 @@ class ProcessIncomingMessage implements ShouldQueue
             return;
         }
 
+        // Ficha del cliente: completa sola correo, RUC/DNI o teléfono si los escribió (sin IA)
+        if ($conversation->contact?->is_client) {
+            try {
+                app(\App\Services\ClientProfile::class)->autofill($conversation->contact);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
         $reply = $bot->reply($conversation);
         if (! $reply) {
             return; // bot apagado (global, en la línea o en esta conversación)

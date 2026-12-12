@@ -10,12 +10,13 @@ class BotProfile extends Model
 {
     protected $fillable = [
         'name', 'description', 'tone', 'welcome', 'instructions', 'fallback_message',
-        'catalog_mode', 'catalog_categories', 'knowledge_mode', 'knowledge_ids',
+        'catalog_mode', 'catalog_categories', 'knowledge_mode', 'knowledge_ids', 'use_client_profile',
     ];
 
     protected $casts = [
         'catalog_categories' => 'array',
         'knowledge_ids' => 'array',
+        'use_client_profile' => 'boolean',
     ];
 
     public const CATALOG_MODES = [

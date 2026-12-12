@@ -5,6 +5,7 @@ import SaveBar from '../components/SaveBar';
 import { Button, Card, cx, Input, Page, Segmented, Toggle } from '../components/ui';
 import { postJson } from '../lib/http';
 import { route } from '../lib/route';
+import { saveFilters } from '../lib/remember';
 
 const TABS = [
     { value: 'empresa', label: 'Empresa' },
@@ -16,7 +17,7 @@ const TABS = [
 
 export default function Settings({ values, secretsSet, webhookUrl, tab: initialTab }) {
     const [tab, setTab] = useState(initialTab);
-    const change = (t) => { setTab(t); window.history.replaceState(window.history.state, '', route('settings.index', { tab: t })); };
+    const change = (t) => { setTab(t); window.history.replaceState(window.history.state, '', route('settings.index', { tab: t })); saveFilters('/configuracion', `tab=${t}`); };
 
     return (
         <Page title="Configuración">

@@ -1,11 +1,14 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { ClientChip } from '../../components/client';
 import Icon from '../../components/Icon';
-import { Card, cx, Empty, Page, Pagination, Segmented } from '../../components/ui';
+import { Button, Card, cx, Empty, Page, Pagination, Segmented } from '../../components/ui';
+import ColumnsModal, { FieldValue } from '../../components/ClientFields';
 import { clean, route } from '../../lib/route';
 
-export default function ClientsIndex({ clients, ratings, filters, total, stats }) {
+export default function ClientsIndex({ clients, ratings, filters, total, stats, fields, fieldTypes }) {
+    const { auth } = usePage().props;
+    const [columns, setColumns] = useState(false);
     const [q, setQ] = useState(filters.q ?? '');
     const go = (patch) => router.get(route('clients.index'), clean({ ...filters, ...patch }), { preserveState: true, preserveScroll: true, replace: true });
 
@@ -21,33 +24,38 @@ export default function ClientsIndex({ clients, ratings, filters, total, stats }
         : <Empty icon="star" title="Ningún cliente coincide con la búsqueda" />;
 
     return (
-        <Page title="Clientes" actions={total > 0 && (
-            <a href={route('clients.export', clean(filters))} className="inline-flex items-center gap-2 rounded-control font-semibold px-3 py-1.5 text-xs bg-surface border border-line hover:bg-raised">
-                <Icon name="download" className="w-4 h-4" /><span className="hidden sm:inline">Exportar a Excel</span>
-            </a>
-        )}>
+        <Page title="Clientes" actions={<>
+            {auth.isAdmin && <Button variant="quiet" size="sm" onClick={() => setColumns(true)}><Icon name="columns" className="w-4 h-4" /><span className="hidden sm:inline">Columnas</span></Button>}
+            {total > 0 && (
+                <a href={route('clients.export', clean(filters))} className="inline-flex items-center gap-2 rounded-control font-semibold px-3 py-1.5 text-xs bg-surface border border-line hover:bg-raised">
+                    <Icon name="download" className="w-4 h-4" /><span className="hidden sm:inline">Exportar a Excel</span>
+                </a>
+            )}
+        </>}>
+            {auth.isAdmin && <ColumnsModal open={columns} onClose={() => setColumns(false)} fields={fields} types={fieldTypes} />}
             <Head title="Clientes" />
             {total > 0 && <Stats stats={stats} />}
             <div className="flex flex-wrap items-center gap-3 mb-4">
                 <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar nombre o teléfono" aria-label="Buscar" className="w-full sm:w-72" />
                 <div className="overflow-x-auto scroll-thin"><Segmented value={filters.calificacion ?? ''} onChange={(v) => go({ calificacion: v, page: undefined })} options={options} /></div>
+                {(filters.q || filters.calificacion) && <button type="button" className="text-xs text-muted hover:text-ink" onClick={() => { setQ(''); router.get(route('clients.index'), {}, { preserveState: true, replace: true }); }}>Limpiar filtros</button>}
                 <span className="text-sm text-muted ml-auto">{total} {total === 1 ? 'cliente' : 'clientes'}</span>
             </div>
 
-            <Card className="overflow-hidden hidden md:block">
+            <Card className="overflow-x-auto scroll-thin hidden md:block">
                 <table className="w-full text-sm">
                     <thead className="table-head">
-                        <tr><th>Cliente</th><th>Calificación</th><th className="text-right!">Pedidos</th><th className="text-right!">Concretados</th><th>Cliente desde</th><th className="text-right!">Último contacto</th></tr>
+                        <tr><th>Cliente</th>{fields.map((f) => <th key={f.id} className="whitespace-nowrap">{f.label}</th>)}<th>Calificación</th><th className="text-right!">Pedidos</th><th className="text-right!">Concretados</th><th>Cliente desde</th><th className="text-right!">Último contacto</th></tr>
                     </thead>
                     <tbody>
-                        {clients.data.length === 0 && <tr><td colSpan={6}>{empty}</td></tr>}
+                        {clients.data.length === 0 && <tr><td colSpan={6 + fields.length}>{empty}</td></tr>}
                         {clients.data.map((c) => (
                             <tr key={c.id} onClick={() => router.visit(route('clients.show', c.id))} className="hover:bg-raised cursor-pointer [&>td]:px-4 [&>td]:py-3 [&>td]:border-b [&>td]:border-line">
                                 <td>
                                     <div className="font-semibold">{c.name || 'Sin nombre'}</div>
                                     <div className="text-xs text-muted">{c.phone}</div>
-                                    <ContactExtra c={c} />
                                 </td>
+                                {fields.map((f) => <td key={f.id} className="max-w-[220px]"><FieldValue field={f} entry={c.data[f.key]} /></td>)}
                                 <td>{c.rating ? <ClientChip client={{ rating: c.rating, tone: c.ratingTone }} /> : <span className="text-muted">Sin calificar</span>}</td>
                                 <td className="text-right tabular-nums">{c.requests}</td>
                                 <td className="text-right tabular-nums">{c.won}</td>
@@ -69,7 +77,9 @@ export default function ClientsIndex({ clients, ratings, filters, total, stats }
                                 <div className="flex-1 min-w-0">
                                     <div className="font-semibold truncate">{c.name || 'Sin nombre'}</div>
                                     <div className="text-xs text-muted">{c.phone} · {c.requests} {c.requests === 1 ? 'pedido' : 'pedidos'}</div>
-                                    <ContactExtra c={c} />
+                                    <dl className="mt-1 space-y-0.5 text-xs">
+                                        {fields.filter((f) => c.data[f.key]).map((f) => <div key={f.id} className="flex gap-1"><dt className="text-muted">{f.label}:</dt><dd className="truncate"><FieldValue field={f} entry={c.data[f.key]} /></dd></div>)}
+                                    </dl>
                                 </div>
                                 {c.rating && <ClientChip client={{ rating: c.rating, tone: c.ratingTone }} />}
                             </div>
@@ -80,17 +90,6 @@ export default function ClientsIndex({ clients, ratings, filters, total, stats }
                 <Pagination meta={clients} />
             </div>
         </Page>
-    );
-}
-
-/** Correo y RUC/DNI que dio en sus pedidos (si los dio). */
-export function ContactExtra({ c }) {
-    if (!c.email && !c.document) return null;
-    return (
-        <div className="text-xs text-muted mt-0.5 space-y-0.5">
-            {c.email && <div className="truncate max-w-[260px]" title={c.email}>{c.email}</div>}
-            {c.document && <div>RUC/DNI {c.document}</div>}
-        </div>
     );
 }
 

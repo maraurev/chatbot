@@ -41,8 +41,9 @@ class ClientesEstadisticasTest extends TestCase
         foreach ($leads as $l) {
             Lead::create(['contact_id' => $c->id, 'whatsapp_line_id' => $this->line->id] + $l);
         }
+        app(\App\Services\ClientProfile::class)->autofill($c);
 
-        return $c;
+        return $c->fresh();
     }
 
     public function test_correo_y_ruc_del_lead_estadisticas_y_lo_mas_pedido(): void
@@ -82,8 +83,8 @@ class ClientesEstadisticasTest extends TestCase
         $this->client('51900000002', 'Juan', [['status' => 'nuevo', 'interest' => 'Grúa']], 'malo');
 
         $csv = $this->actingAs($this->admin)->get('/clientes/exportar?calificacion=bueno')->assertOk()->streamedContent();
-        $this->assertStringContainsString('Nombre;Teléfono;Correo;"RUC / DNI"', $csv);
-        $this->assertStringContainsString('"Constructora Inca";51900000001;compras@inca.pe;20123456789;Bueno', $csv);
+        $this->assertStringContainsString('Nombre;Teléfono;"RUC / DNI";Correo', $csv);
+        $this->assertStringContainsString('"Constructora Inca";51900000001;20123456789;compras@inca.pe;Bueno', $csv);
         $this->assertStringNotContainsString('Juan', $csv);
     }
 

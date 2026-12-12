@@ -1,12 +1,13 @@
 import { Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
 import { ClientChip, ClientModal, ClientWarning } from '../../components/client';
+import { ClientDataCard } from '../../components/ClientFields';
 import Icon from '../../components/Icon';
 import { StatusChip } from '../../components/lead';
 import { Button, Card, Chip, Empty, Page } from '../../components/ui';
 import { route } from '../../lib/route';
 
-export default function ClientShow({ client, leads, conversations, stats, ratings }) {
+export default function ClientShow({ client, leads, conversations, stats, ratings, fields }) {
     const [open, setOpen] = useState(false);
     const title = client.name || client.phone;
     const phone = client.phone.replace(/\D/g, '');
@@ -20,8 +21,6 @@ export default function ClientShow({ client, leads, conversations, stats, rating
                     <div>
                         <div className="text-lg font-bold">{title}</div>
                         <div className="text-muted">{client.phone}</div>
-                        {client.email && <div className="text-muted break-all">{client.email}</div>}
-                        {client.document && <div className="text-muted">RUC/DNI {client.document}</div>}
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                         {client.rating ? <ClientChip client={{ rating: client.rating, tone: client.ratingTone }} /> : <Chip>Sin calificar</Chip>}
@@ -32,7 +31,8 @@ export default function ClientShow({ client, leads, conversations, stats, rating
                             <div key={k} className="rounded-control bg-raised py-2"><dd className="text-xl font-bold tabular-nums">{v}</dd><dt className="text-xs text-muted">{k}</dt></div>
                         ))}
                     </dl>
-                    <div>
+                    <div className="border-t border-line pt-4"><ClientDataCard client={client} fields={fields} /></div>
+                    <div className="border-t border-line pt-4">
                         <h2 className="font-semibold mb-1">Notas del equipo</h2>
                         <p className="text-muted whitespace-pre-line">{client.notes || 'Sin notas.'}</p>
                     </div>
