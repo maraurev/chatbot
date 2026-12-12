@@ -93,6 +93,7 @@ class EliminarConversacionesTest extends TestCase
     {
         $this->assertStringContainsString('token de acceso de la línea venció', \App\Support\Present::sendError('Error WhatsApp (401): Error validating access token: Session has expired on Saturday'));
         $this->assertStringContainsString('destinatarios', \App\Support\Present::sendError('Error WhatsApp (400): (#131030) Recipient phone number not in allowed list'));
+        $this->assertStringContainsString('token de acceso', \App\Support\Present::sendError('Error WhatsApp (401): Authentication Error'));
         $this->assertSame('Otro error raro', \App\Support\Present::sendError('Otro error raro'));
     }
 
