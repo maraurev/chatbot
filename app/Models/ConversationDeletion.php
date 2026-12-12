@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class ConversationDeletion extends Model
 {
     protected $fillable = [
-        'contact_name', 'phone', 'line_name', 'assignee_name', 'messages_count', 'was_client', 'was_personal',
+        'contact_name', 'phone', 'line_name', 'assignee_name', 'messages_count', 'leads_deleted', 'was_client', 'was_personal',
         'first_message_at', 'last_message_at', 'reason', 'deleted_by', 'deleted_by_name',
     ];
 

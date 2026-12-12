@@ -186,7 +186,7 @@ function Composer({ c, accept, maxMb, isAdmin }) {
 
 /** Solo administradores: se pide el motivo, que queda en el historial de eliminadas. */
 function DeleteConversationModal({ open, onClose, c }) {
-    const form = useForm({ reason: '' });
+    const form = useForm({ reason: '', reset_leads: true });
     useEffect(() => { if (open) form.reset(); }, [open]);
     const submit = (e) => {
         e?.preventDefault();
@@ -197,7 +197,15 @@ function DeleteConversationModal({ open, onClose, c }) {
                footer={<><Button variant="quiet" onClick={onClose}>Cancelar</Button>
                    <Button variant="danger" onClick={submit} loading={form.processing} disabled={form.data.reason.trim().length < 5}>Eliminar conversación</Button></>}>
             <form onSubmit={submit} className="space-y-4 text-sm">
-                <p>Se borrarán los mensajes y archivos de la conversación con <strong>{c.name}</strong> en {c.lineLabel}. No se puede deshacer. Sus leads se conservan, y si vuelve a escribir empezará una conversación nueva.</p>
+                <p>Se borrarán los mensajes y archivos de la conversación con <strong>{c.name}</strong> en {c.lineLabel}. No se puede deshacer.</p>
+                <label className="flex gap-2.5 items-start rounded-control border border-line px-3 py-2.5 cursor-pointer">
+                    <input type="checkbox" className="mt-0.5" checked={form.data.reset_leads} onChange={(e) => form.setData('reset_leads', e.target.checked)} />
+                    <span>
+                        <span className="font-medium block">Atenderlo como cliente nuevo si vuelve a escribir</span>
+                        <span className="text-muted">Borra también sus leads abiertos en esta línea, para que el bot empiece de cero. Los leads ganados o perdidos se conservan siempre.</span>
+                    </span>
+                </label>
+                {c.client && <p className="text-muted">Sigue guardado como cliente: el bot lo saludará por su nombre. Si no quieres eso, quítalo desde Clientes.</p>}
                 <Field label="Motivo" hint="Queda en Conversaciones › Eliminadas, junto con tu nombre y la fecha." error={form.errors.reason} required>
                     {(id) => <textarea id={id} rows={3} autoFocus value={form.data.reason} onChange={(e) => form.setData('reason', e.target.value)} className="w-full" placeholder="Ej.: número equivocado, spam, pedido del cliente…" />}
                 </Field>

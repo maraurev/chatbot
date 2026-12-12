@@ -38,7 +38,8 @@ class EliminarConversacionesTest extends TestCase
         $this->conv->messages()->create(['direction' => 'in', 'sender' => 'cliente', 'type' => 'text', 'body' => 'hola']);
         Storage::disk('local')->put("media/{$this->conv->id}/foto.jpg", 'x');
         $this->conv->messages()->create(['direction' => 'in', 'sender' => 'cliente', 'type' => 'image', 'body' => '', 'media_path' => "media/{$this->conv->id}/foto.jpg"]);
-        Lead::create(['contact_id' => $contact->id, 'whatsapp_line_id' => $line->id, 'status' => 'nuevo']);
+        Lead::create(['contact_id' => $contact->id, 'whatsapp_line_id' => $line->id, 'status' => 'nuevo', 'name' => 'Pedro']);
+        Lead::create(['contact_id' => $contact->id, 'whatsapp_line_id' => $line->id, 'status' => 'ganado']);
     }
 
     public function test_admin_elimina_con_motivo_y_queda_en_el_historial(): void
@@ -49,17 +50,43 @@ class EliminarConversacionesTest extends TestCase
         $this->assertNull(Conversation::find($this->conv->id));
         $this->assertSame(0, Message::count());
         Storage::disk('local')->assertMissing("media/{$this->conv->id}/foto.jpg");
-        $this->assertSame(1, Lead::count(), 'Los leads se conservan');
+        $this->assertSame(['ganado'], Lead::pluck('status')->all(), 'Por defecto se borra el lead abierto (el bot empieza de cero); el ganado se conserva');
 
         $d = ConversationDeletion::sole();
         $this->assertSame('Pedro', $d->contact_name);
         $this->assertSame(2, $d->messages_count);
+        $this->assertSame(1, $d->leads_deleted);
         $this->assertTrue($d->was_client);
         $this->assertSame('Ana', $d->assignee_name);
         $this->assertSame('Administrador', $d->deleted_by_name);
 
         $this->actingAs($this->admin)->get('/conversaciones/eliminadas')
             ->assertInertia(fn (Assert $p) => $p->component('Conversations/Deleted')->where('items.data.0.reason', 'Número equivocado, no era cliente nuestro')->where('retentionDays', 120));
+    }
+
+    public function test_sin_reiniciar_se_conservan_los_leads_abiertos(): void
+    {
+        $this->actingAs($this->admin)->delete("/conversaciones/{$this->conv->id}", ['reason' => 'Limpieza de chat duplicado', 'reset_leads' => false])->assertSessionHas('ok');
+        $this->assertSame(2, Lead::count());
+        $this->assertSame(0, ConversationDeletion::sole()->leads_deleted);
+    }
+
+    public function test_si_vuelve_a_escribir_el_bot_empieza_de_cero(): void
+    {
+        $this->actingAs($this->admin)->delete("/conversaciones/{$this->conv->id}", ['reason' => 'Prueba terminada, empezar de nuevo']);
+        $line = WhatsAppLine::first();
+        $new = app(\App\Services\ChatbotService::class)->conversationFor('51911222333', 'Pedro', $line);
+
+        $this->assertNotSame($this->conv->id, $new->id);
+        $this->assertNull(app(\App\Services\ChatbotService::class)->openLead($new), 'No arrastra el lead anterior');
+        $this->assertSame(0, $new->messages()->count());
+    }
+
+    public function test_motivo_de_no_enviado_en_palabras_simples(): void
+    {
+        $this->assertStringContainsString('token de acceso de la línea venció', \App\Support\Present::sendError('Error WhatsApp (401): Error validating access token: Session has expired on Saturday'));
+        $this->assertStringContainsString('destinatarios', \App\Support\Present::sendError('Error WhatsApp (400): (#131030) Recipient phone number not in allowed list'));
+        $this->assertSame('Otro error raro', \App\Support\Present::sendError('Otro error raro'));
     }
 
     public function test_el_motivo_es_obligatorio(): void

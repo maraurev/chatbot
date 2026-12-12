@@ -17,6 +17,25 @@ class Present
         ])->values()->all();
     }
 
+    /** Motivo de "no enviado" en palabras simples (los errores de Meta llegan en inglés). */
+    public static function sendError(?string $raw): string
+    {
+        $raw = (string) $raw;
+        $known = [
+            '/session has expired|error validating access token|\(#190\)|invalid oauth|access token/i' => 'El token de acceso de la línea venció o no es válido. Genera uno nuevo en Meta y pégalo en Líneas WhatsApp.',
+            '/not in allowed list|131030/i' => 'Con el número de prueba de Meta solo se puede escribir a los números agregados como destinatarios.',
+            '/re-?engagement|more than 24 hours|131047/i' => 'Pasaron más de 24 horas desde el último mensaje del cliente: WhatsApp solo permite enviar plantillas aprobadas.',
+            '/payment|billing|131042/i' => 'Meta rechazó el envío por un problema de pago en la cuenta de WhatsApp Business.',
+        ];
+        foreach ($known as $pattern => $text) {
+            if (preg_match($pattern, $raw)) {
+                return $text;
+            }
+        }
+
+        return $raw !== '' ? $raw : 'No se pudo enviar.';
+    }
+
     /** Colores de la calificación de clientes (solo para el equipo). */
     public const RATING_TONES = ['bueno' => 'brand', 'regular' => 'pool', 'malo' => 'danger'];
 
@@ -85,7 +104,7 @@ class Present
             'mediaExt' => $m->media_name ? pathinfo($m->media_name, PATHINFO_EXTENSION) : null,
             'mediaError' => $m->media_error,
             'transcript' => $m->transcript,
-            'error' => $m->status === 'error' ? ($m->error ?: 'No enviado') : null,
+            'error' => $m->status === 'error' ? self::sendError($m->error) : null,
             'time' => $m->created_at?->format('d/m H:i'),
         ];
     }

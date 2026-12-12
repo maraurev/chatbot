@@ -1,42 +1,42 @@
 {
-  "_CategoryTree-DWLDhuDh.js": {
-    "file": "assets/CategoryTree-DWLDhuDh.js",
+  "_CategoryTree-D5alSaP1.js": {
+    "file": "assets/CategoryTree-D5alSaP1.js",
     "name": "CategoryTree",
     "imports": [
       "resources/js/app.jsx"
     ]
   },
-  "_Chat-CSAcO6XE.js": {
-    "file": "assets/Chat-CSAcO6XE.js",
+  "_Chat-Ezzlleg1.js": {
+    "file": "assets/Chat-Ezzlleg1.js",
     "name": "Chat",
     "imports": [
       "resources/js/app.jsx"
     ]
   },
-  "_ConversationList-is8Sjjqs.js": {
-    "file": "assets/ConversationList-is8Sjjqs.js",
+  "_ConversationList-7o7R7y31.js": {
+    "file": "assets/ConversationList-7o7R7y31.js",
     "name": "ConversationList",
     "imports": [
       "resources/js/app.jsx",
-      "_client-D7I7smp9.js"
+      "_client-DAk_HOt1.js"
     ]
   },
-  "_SaveBar-DvsETU0K.js": {
-    "file": "assets/SaveBar-DvsETU0K.js",
+  "_SaveBar-BSsp84LF.js": {
+    "file": "assets/SaveBar-BSsp84LF.js",
     "name": "SaveBar",
     "imports": [
       "resources/js/app.jsx"
     ]
   },
-  "_VoiceRecorder-CXcBa0uS.js": {
-    "file": "assets/VoiceRecorder-CXcBa0uS.js",
+  "_VoiceRecorder-Bsrs7X6g.js": {
+    "file": "assets/VoiceRecorder-Bsrs7X6g.js",
     "name": "VoiceRecorder",
     "imports": [
       "resources/js/app.jsx"
     ]
   },
-  "_client-D7I7smp9.js": {
-    "file": "assets/client-D7I7smp9.js",
+  "_client-DAk_HOt1.js": {
+    "file": "assets/client-DAk_HOt1.js",
     "name": "client",
     "imports": [
       "resources/js/app.jsx"
@@ -46,15 +46,15 @@
     "file": "assets/http-CMMVMHzb.js",
     "name": "http"
   },
-  "_lead-qBO-6hNl.js": {
-    "file": "assets/lead-qBO-6hNl.js",
+  "_lead-BYoHFRDX.js": {
+    "file": "assets/lead-BYoHFRDX.js",
     "name": "lead",
     "imports": [
       "resources/js/app.jsx"
     ]
   },
   "resources/js/app.jsx": {
-    "file": "assets/app-DBAtc7Qc.js",
+    "file": "assets/app-blELHxDg.js",
     "name": "app",
     "src": "resources/js/app.jsx",
     "isEntry": true,
@@ -89,7 +89,7 @@
     ]
   },
   "resources/js/pages/Auth/Login.jsx": {
-    "file": "assets/Login-DhE-BX9d.js",
+    "file": "assets/Login-mTL2YL_H.js",
     "name": "Login",
     "src": "resources/js/pages/Auth/Login.jsx",
     "isDynamicEntry": true,
@@ -98,7 +98,7 @@
     ]
   },
   "resources/js/pages/Auth/TwoFactor.jsx": {
-    "file": "assets/TwoFactor-DCwIbK-V.js",
+    "file": "assets/TwoFactor-GomySGGj.js",
     "name": "TwoFactor",
     "src": "resources/js/pages/Auth/TwoFactor.jsx",
     "isDynamicEntry": true,
@@ -107,38 +107,38 @@
     ]
   },
   "resources/js/pages/Catalog/Index.jsx": {
-    "file": "assets/Index-D2sCZN-r.js",
+    "file": "assets/Index-B8lcBpvp.js",
     "name": "Index",
     "src": "resources/js/pages/Catalog/Index.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
-      "_CategoryTree-DWLDhuDh.js"
+      "_CategoryTree-D5alSaP1.js"
     ]
   },
   "resources/js/pages/Clients/Index.jsx": {
-    "file": "assets/Index-J6zm9TXV.js",
+    "file": "assets/Index-BweJpb6U.js",
     "name": "Index",
     "src": "resources/js/pages/Clients/Index.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
-      "_client-D7I7smp9.js"
+      "_client-DAk_HOt1.js"
     ]
   },
   "resources/js/pages/Clients/Show.jsx": {
-    "file": "assets/Show-BiYeotU8.js",
+    "file": "assets/Show-BTfKCfvd.js",
     "name": "Show",
     "src": "resources/js/pages/Clients/Show.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
-      "_client-D7I7smp9.js",
-      "_lead-qBO-6hNl.js"
+      "_client-DAk_HOt1.js",
+      "_lead-BYoHFRDX.js"
     ]
   },
   "resources/js/pages/Conversations/Deleted.jsx": {
-    "file": "assets/Deleted-D3Vrmp5R.js",
+    "file": "assets/Deleted-CNGuJdyV.js",
     "name": "Deleted",
     "src": "resources/js/pages/Conversations/Deleted.jsx",
     "isDynamicEntry": true,
@@ -147,41 +147,41 @@
     ]
   },
   "resources/js/pages/Conversations/Index.jsx": {
-    "file": "assets/Index-DVu0ZvsT.js",
+    "file": "assets/Index-b64kM43P.js",
     "name": "Index",
     "src": "resources/js/pages/Conversations/Index.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
-      "_ConversationList-is8Sjjqs.js"
+      "_ConversationList-7o7R7y31.js"
     ]
   },
   "resources/js/pages/Conversations/Show.jsx": {
-    "file": "assets/Show-BWaqHgNZ.js",
+    "file": "assets/Show-Dh6535Mx.js",
     "name": "Show",
     "src": "resources/js/pages/Conversations/Show.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
-      "_Chat-CSAcO6XE.js",
-      "_ConversationList-is8Sjjqs.js",
-      "_lead-qBO-6hNl.js",
-      "_client-D7I7smp9.js",
-      "_VoiceRecorder-CXcBa0uS.js"
+      "_Chat-Ezzlleg1.js",
+      "_ConversationList-7o7R7y31.js",
+      "_lead-BYoHFRDX.js",
+      "_client-DAk_HOt1.js",
+      "_VoiceRecorder-Bsrs7X6g.js"
     ]
   },
   "resources/js/pages/Dashboard.jsx": {
-    "file": "assets/Dashboard-B-GdsC36.js",
+    "file": "assets/Dashboard-BD0tUL1T.js",
     "name": "Dashboard",
     "src": "resources/js/pages/Dashboard.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
-      "_lead-qBO-6hNl.js"
+      "_lead-BYoHFRDX.js"
     ]
   },
   "resources/js/pages/Knowledge/Index.jsx": {
-    "file": "assets/Index-B8X3HIFp.js",
+    "file": "assets/Index-CjaTsbuH.js",
     "name": "Index",
     "src": "resources/js/pages/Knowledge/Index.jsx",
     "isDynamicEntry": true,
@@ -190,31 +190,31 @@
     ]
   },
   "resources/js/pages/Leads/Index.jsx": {
-    "file": "assets/Index-CLzKb44e.js",
+    "file": "assets/Index-bGiR4Alm.js",
     "name": "Index",
     "src": "resources/js/pages/Leads/Index.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
-      "_lead-qBO-6hNl.js",
-      "_client-D7I7smp9.js"
+      "_lead-BYoHFRDX.js",
+      "_client-DAk_HOt1.js"
     ]
   },
   "resources/js/pages/Leads/Show.jsx": {
-    "file": "assets/Show-BH47RnjT.js",
+    "file": "assets/Show-Dnb71VoL.js",
     "name": "Show",
     "src": "resources/js/pages/Leads/Show.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
-      "_Chat-CSAcO6XE.js",
-      "_lead-qBO-6hNl.js",
-      "_client-D7I7smp9.js",
-      "_SaveBar-DvsETU0K.js"
+      "_Chat-Ezzlleg1.js",
+      "_lead-BYoHFRDX.js",
+      "_client-DAk_HOt1.js",
+      "_SaveBar-BSsp84LF.js"
     ]
   },
   "resources/js/pages/Legal/Privacy.jsx": {
-    "file": "assets/Privacy-Bz1utCI8.js",
+    "file": "assets/Privacy-DoTYE83M.js",
     "name": "Privacy",
     "src": "resources/js/pages/Legal/Privacy.jsx",
     "isDynamicEntry": true,
@@ -223,7 +223,7 @@
     ]
   },
   "resources/js/pages/Lines/Index.jsx": {
-    "file": "assets/Index-Basa1SXN.js",
+    "file": "assets/Index-Bzw97EoE.js",
     "name": "Index",
     "src": "resources/js/pages/Lines/Index.jsx",
     "isDynamicEntry": true,
@@ -232,7 +232,7 @@
     ]
   },
   "resources/js/pages/PersonalNumbers/Index.jsx": {
-    "file": "assets/Index-7ABh18b4.js",
+    "file": "assets/Index-CbbdVTus.js",
     "name": "Index",
     "src": "resources/js/pages/PersonalNumbers/Index.jsx",
     "isDynamicEntry": true,
@@ -241,7 +241,7 @@
     ]
   },
   "resources/js/pages/Platform/Index.jsx": {
-    "file": "assets/Index-CsKyQfr8.js",
+    "file": "assets/Index-S_VCnpqN.js",
     "name": "Index",
     "src": "resources/js/pages/Platform/Index.jsx",
     "isDynamicEntry": true,
@@ -250,7 +250,7 @@
     ]
   },
   "resources/js/pages/Platform/Login.jsx": {
-    "file": "assets/Login-J3uURurU.js",
+    "file": "assets/Login-BiTLBWNb.js",
     "name": "Login",
     "src": "resources/js/pages/Platform/Login.jsx",
     "isDynamicEntry": true,
@@ -259,7 +259,7 @@
     ]
   },
   "resources/js/pages/Profile/Edit.jsx": {
-    "file": "assets/Edit-C9DIXrvz.js",
+    "file": "assets/Edit-D5BMJkuT.js",
     "name": "Edit",
     "src": "resources/js/pages/Profile/Edit.jsx",
     "isDynamicEntry": true,
@@ -268,19 +268,19 @@
     ]
   },
   "resources/js/pages/Profiles/Edit.jsx": {
-    "file": "assets/Edit-Bg5Qdhs9.js",
+    "file": "assets/Edit-Dba3eMDl.js",
     "name": "Edit",
     "src": "resources/js/pages/Profiles/Edit.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
-      "_CategoryTree-DWLDhuDh.js",
-      "_SaveBar-DvsETU0K.js",
+      "_CategoryTree-D5alSaP1.js",
+      "_SaveBar-BSsp84LF.js",
       "resources/js/pages/Profiles/Index.jsx"
     ]
   },
   "resources/js/pages/Profiles/Index.jsx": {
-    "file": "assets/Index-34y_9adz.js",
+    "file": "assets/Index-BOayN4Xg.js",
     "name": "Index",
     "src": "resources/js/pages/Profiles/Index.jsx",
     "isDynamicEntry": true,
@@ -289,29 +289,29 @@
     ]
   },
   "resources/js/pages/Settings.jsx": {
-    "file": "assets/Settings-C3gknxAt.js",
+    "file": "assets/Settings-Bxn6juSv.js",
     "name": "Settings",
     "src": "resources/js/pages/Settings.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
-      "_SaveBar-DvsETU0K.js",
+      "_SaveBar-BSsp84LF.js",
       "_http-CMMVMHzb.js"
     ]
   },
   "resources/js/pages/Simulator.jsx": {
-    "file": "assets/Simulator-YnI-Eh8v.js",
+    "file": "assets/Simulator-C33Gq8U1.js",
     "name": "Simulator",
     "src": "resources/js/pages/Simulator.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
-      "_VoiceRecorder-CXcBa0uS.js",
+      "_VoiceRecorder-Bsrs7X6g.js",
       "_http-CMMVMHzb.js"
     ]
   },
   "resources/js/pages/Tenant/Unavailable.jsx": {
-    "file": "assets/Unavailable-BC4ZC3hH.js",
+    "file": "assets/Unavailable-CZMvVp90.js",
     "name": "Unavailable",
     "src": "resources/js/pages/Tenant/Unavailable.jsx",
     "isDynamicEntry": true,
@@ -320,7 +320,7 @@
     ]
   },
   "resources/js/pages/Users/Index.jsx": {
-    "file": "assets/Index-DPeVXLBl.js",
+    "file": "assets/Index-BDnhPupE.js",
     "name": "Index",
     "src": "resources/js/pages/Users/Index.jsx",
     "isDynamicEntry": true,

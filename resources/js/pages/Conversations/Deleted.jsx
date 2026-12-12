@@ -42,7 +42,7 @@ export default function DeletedConversations({ items, filters, retentionDays }) 
                                 <div className="min-w-0">
                                     <p className="text-[15px] whitespace-pre-line">{d.reason}</p>
                                     <p className="text-xs text-muted mt-1.5">
-                                        Eliminada por <strong className="text-ink font-medium">{d.by}</strong> el {d.when} · {d.messages} {d.messages === 1 ? 'mensaje' : 'mensajes'}
+                                        Eliminada por <strong className="text-ink font-medium">{d.by}</strong> el {d.when} · {d.messages} {d.messages === 1 ? 'mensaje' : 'mensajes'}{d.leadsDeleted > 0 && ` y ${d.leadsDeleted} ${d.leadsDeleted === 1 ? 'lead abierto' : 'leads abiertos'}`}
                                         {d.period && ` · conversación del ${d.period}`}{d.assignee && ` · la atendía ${d.assignee}`}
                                     </p>
                                 </div>

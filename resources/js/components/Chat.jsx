@@ -40,8 +40,9 @@ function Bubble({ m }) {
                 <div className="text-[11px] text-muted mt-1 flex justify-end gap-1.5">
                     {m.sender === 'agente' ? <span>{m.userName ?? 'Asesor'}</span> : m.sender === 'bot' ? <span>Bot</span> : null}
                     <span className="tabular-nums">{m.time}</span>
-                    {m.error && <span className="text-danger font-semibold" title={m.error}>no enviado</span>}
+                    {m.error && <span className="text-danger font-semibold">no enviado</span>}
                 </div>
+                {m.error && <p className="text-[11px] leading-snug text-danger mt-0.5 text-right max-w-sm ml-auto">{m.error}</p>}
             </div>
         </div>
     );

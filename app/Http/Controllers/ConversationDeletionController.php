@@ -14,7 +14,8 @@ use Inertia\Inertia;
 
 /**
  * Eliminar conversaciones (solo administradores), siempre con un motivo.
- * Se borran los mensajes y sus archivos; los leads se conservan.
+ * Se borran los mensajes y sus archivos. Por defecto también sus leads ABIERTOS en esa línea, para que el bot
+ * lo atienda desde cero si vuelve a escribir; los leads ya cerrados (ganados/perdidos) se conservan siempre.
  * Queda un registro en el historial, que se limpia solo (Configuración › Limpieza).
  */
 class ConversationDeletionController extends Controller
@@ -34,6 +35,7 @@ class ConversationDeletionController extends Controller
             'line' => $d->line_name,
             'assignee' => $d->assignee_name,
             'messages' => $d->messages_count,
+            'leadsDeleted' => $d->leads_deleted,
             'wasClient' => $d->was_client,
             'wasPersonal' => $d->was_personal,
             'period' => $d->first_message_at ? $d->first_message_at->format('d/m/Y') . ($d->last_message_at && ! $d->last_message_at->isSameDay($d->first_message_at) ? ' – ' . $d->last_message_at->format('d/m/Y') : '') : null,
@@ -56,6 +58,7 @@ class ConversationDeletionController extends Controller
 
         $data = $request->validate([
             'reason' => ['required', 'string', 'min:5', 'max:1000'],
+            'reset_leads' => ['sometimes', 'boolean'],
         ], [
             'reason.required' => 'Escribe por qué eliminas esta conversación.',
             'reason.min' => 'Explica un poco más el motivo (mínimo 5 caracteres).',
@@ -65,13 +68,20 @@ class ConversationDeletionController extends Controller
         $personal = $conversation->is_personal;
         $paths = $conversation->messages()->whereNotNull('media_path')->pluck('media_path')->all();
 
-        DB::transaction(function () use ($conversation, $data, $request) {
+        $openLeads = \App\Models\Lead::where('contact_id', $conversation->contact_id)
+            ->where('whatsapp_line_id', $conversation->whatsapp_line_id)
+            ->whereIn('status', \App\Services\ChatbotService::OPEN_STATUSES);
+        $resetLeads = $request->boolean('reset_leads', true);
+
+        DB::transaction(function () use ($conversation, $data, $request, $openLeads, $resetLeads) {
+            $leadsDeleted = $resetLeads ? (clone $openLeads)->delete() : 0;
             ConversationDeletion::create([
                 'contact_name' => $conversation->contact?->name,
                 'phone' => $conversation->contact?->phone ?? '—',
                 'line_name' => $conversation->line?->name,
                 'assignee_name' => $conversation->assignee?->name,
                 'messages_count' => $conversation->messages()->count(),
+                'leads_deleted' => $leadsDeleted,
                 'was_client' => (bool) $conversation->contact?->is_client,
                 'was_personal' => (bool) $conversation->is_personal,
                 'first_message_at' => $conversation->messages()->min('created_at'),
@@ -91,6 +101,6 @@ class ConversationDeletionController extends Controller
         Storage::disk('local')->deleteDirectory("media/{$conversation->id}");
 
         return redirect()->route('conversations.index', $personal ? ['filtro' => 'personales'] : [])
-            ->with('ok', 'Conversación eliminada. El motivo quedó en el historial de eliminadas.');
+            ->with('ok', 'Conversación eliminada. El motivo quedó en el historial de eliminadas.' . ($resetLeads ? ' Si vuelve a escribir, el bot lo atenderá desde cero.' : ''));
     }
 }

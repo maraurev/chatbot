@@ -26,7 +26,7 @@ class ChatbotService
     /** Largo máximo de cada mensaje del historial (transcripciones largas, textos pegados...). */
     public const MESSAGE_CHARS = 700;
     private const MAX_TOOL_ROUNDS = 5;
-    private const OPEN_STATUSES = ['nuevo', 'en_proceso', 'requiere_atencion'];
+    public const OPEN_STATUSES = ['nuevo', 'en_proceso', 'requiere_atencion'];
 
     /** Archivos que el bot pidió enviar en la respuesta actual (IDs de catalog_files). */
     private array $pendingFiles = [];
