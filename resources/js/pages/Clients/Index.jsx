@@ -1,10 +1,11 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { ClientChip } from '../../components/client';
-import { Card, Empty, Page, Pagination, Segmented } from '../../components/ui';
+import Icon from '../../components/Icon';
+import { Card, cx, Empty, Page, Pagination, Segmented } from '../../components/ui';
 import { clean, route } from '../../lib/route';
 
-export default function ClientsIndex({ clients, ratings, filters, total }) {
+export default function ClientsIndex({ clients, ratings, filters, total, stats }) {
     const [q, setQ] = useState(filters.q ?? '');
     const go = (patch) => router.get(route('clients.index'), clean({ ...filters, ...patch }), { preserveState: true, preserveScroll: true, replace: true });
 
@@ -20,8 +21,13 @@ export default function ClientsIndex({ clients, ratings, filters, total }) {
         : <Empty icon="star" title="Ningún cliente coincide con la búsqueda" />;
 
     return (
-        <Page title="Clientes">
+        <Page title="Clientes" actions={total > 0 && (
+            <a href={route('clients.export', clean(filters))} className="inline-flex items-center gap-2 rounded-control font-semibold px-3 py-1.5 text-xs bg-surface border border-line hover:bg-raised">
+                <Icon name="download" className="w-4 h-4" /><span className="hidden sm:inline">Exportar a Excel</span>
+            </a>
+        )}>
             <Head title="Clientes" />
+            {total > 0 && <Stats stats={stats} />}
             <div className="flex flex-wrap items-center gap-3 mb-4">
                 <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar nombre o teléfono" aria-label="Buscar" className="w-full sm:w-72" />
                 <div className="overflow-x-auto scroll-thin"><Segmented value={filters.calificacion ?? ''} onChange={(v) => go({ calificacion: v, page: undefined })} options={options} /></div>
@@ -40,6 +46,7 @@ export default function ClientsIndex({ clients, ratings, filters, total }) {
                                 <td>
                                     <div className="font-semibold">{c.name || 'Sin nombre'}</div>
                                     <div className="text-xs text-muted">{c.phone}</div>
+                                    <ContactExtra c={c} />
                                 </td>
                                 <td>{c.rating ? <ClientChip client={{ rating: c.rating, tone: c.ratingTone }} /> : <span className="text-muted">Sin calificar</span>}</td>
                                 <td className="text-right tabular-nums">{c.requests}</td>
@@ -62,6 +69,7 @@ export default function ClientsIndex({ clients, ratings, filters, total }) {
                                 <div className="flex-1 min-w-0">
                                     <div className="font-semibold truncate">{c.name || 'Sin nombre'}</div>
                                     <div className="text-xs text-muted">{c.phone} · {c.requests} {c.requests === 1 ? 'pedido' : 'pedidos'}</div>
+                                    <ContactExtra c={c} />
                                 </div>
                                 {c.rating && <ClientChip client={{ rating: c.rating, tone: c.ratingTone }} />}
                             </div>
@@ -72,5 +80,86 @@ export default function ClientsIndex({ clients, ratings, filters, total }) {
                 <Pagination meta={clients} />
             </div>
         </Page>
+    );
+}
+
+/** Correo y RUC/DNI que dio en sus pedidos (si los dio). */
+export function ContactExtra({ c }) {
+    if (!c.email && !c.document) return null;
+    return (
+        <div className="text-xs text-muted mt-0.5 space-y-0.5">
+            {c.email && <div className="truncate max-w-[260px]" title={c.email}>{c.email}</div>}
+            {c.document && <div>RUC/DNI {c.document}</div>}
+        </div>
+    );
+}
+
+const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+
+/** Cuadro de todos los clientes: cuántos compran, recurrentes, calificaciones y lo más pedido. */
+function Stats({ stats: s }) {
+    const maxTop = Math.max(1, ...s.top.map((t) => t.count));
+    const rated = s.ratings.reduce((a, r) => a + r.count, 0);
+    const bar = { brand: 'bg-brand', pool: 'bg-pool', danger: 'bg-danger', quiet: 'bg-line' };
+
+    return (
+        <div className="grid lg:grid-cols-[1fr_1.2fr] gap-4 mb-6">
+            <Card className="p-5 space-y-5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 gap-4">
+                    <Kpi label="Clientes" value={s.total} />
+                    <Kpi label="Concretaron" value={s.buyers} note={`${pct(s.buyers, s.total)}% de los clientes`} />
+                    <Kpi label="Compran más de una vez" value={s.recurrent} note={`${pct(s.recurrent, s.buyers)}% de los que compran`} />
+                    <Kpi label="Pedidos por cliente" value={s.avgRequests} note="en promedio" />
+                </div>
+                <div>
+                    <div className="text-sm text-muted mb-2">Calificación</div>
+                    <div className="flex h-2.5 rounded-full overflow-hidden bg-raised" role="img" aria-label={s.ratings.map((r) => `${r.label}: ${r.count}`).join(', ')}>
+                        {s.ratings.filter((r) => r.count).map((r) => <div key={r.value} className={bar[r.tone]} style={{ width: `${pct(r.count, rated)}%` }} />)}
+                    </div>
+                    <ul className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs">
+                        {s.ratings.map((r) => (
+                            <li key={r.value} className="flex items-center gap-1.5">
+                                <span className={cx('w-2.5 h-2.5 rounded-full', bar[r.tone])} />{r.label} <span className="tabular-nums font-semibold">{r.count}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            </Card>
+
+            <Card className="p-5">
+                <div className="flex items-baseline gap-2 mb-3">
+                    <h2 className="font-bold flex-1">Lo más pedido por los clientes que concretan</h2>
+                    <span className="text-xs text-muted tabular-nums">{s.wonTotal} {s.wonTotal === 1 ? 'venta' : 'ventas'}</span>
+                </div>
+                {s.top.length === 0 ? (
+                    <p className="text-sm text-muted">Aparecerá cuando tus clientes tengan pedidos ganados.</p>
+                ) : (
+                    <ol className="space-y-2">
+                        {s.top.map((t, i) => (
+                            <li key={i} className="text-sm">
+                                <div className="flex gap-2 justify-between">
+                                    <span className={cx('truncate', !t.category && 'text-muted')} title={t.category ? t.label : 'Sin categoría del catálogo: agrupado por lo que pidió'}>{t.label}</span>
+                                    <span className="tabular-nums font-semibold">{t.count}</span>
+                                </div>
+                                <div className="h-1.5 rounded-full bg-raised mt-1"><div className="h-full rounded-full bg-brand" style={{ width: `${(t.count / maxTop) * 100}%` }} /></div>
+                            </li>
+                        ))}
+                    </ol>
+                )}
+                {s.topUncategorized > 0 && s.top.length > 0 && (
+                    <p className="text-xs text-muted mt-3">{s.topUncategorized} {s.topUncategorized === 1 ? 'venta no tiene' : 'ventas no tienen'} categoría del catálogo (son anteriores a este cambio); van agrupadas por lo que pidió, en gris.</p>
+                )}
+            </Card>
+        </div>
+    );
+}
+
+function Kpi({ label, value, note }) {
+    return (
+        <div>
+            <div className="text-xs text-muted">{label}</div>
+            <div className="text-2xl font-extrabold tabular-nums mt-0.5">{value}</div>
+            {note && <div className="text-xs text-muted">{note}</div>}
+        </div>
     );
 }

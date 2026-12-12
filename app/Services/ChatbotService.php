@@ -230,6 +230,12 @@ class ChatbotService
             'resumen' => ['type' => 'string', 'description' => 'Resumen de 1-2 líneas de lo que necesita el cliente, para el equipo'],
         ];
 
+        // Qué pide, según el catálogo (para saber qué se vende más). Solo si el perfil tiene catálogo.
+        if ($profile->catalogQuery()->exists()) {
+            $leadProps['item_id'] = ['type' => 'integer', 'description' => 'ID del ítem del catálogo que le interesa ([ID N]), si ya lo identificaste'];
+            $leadProps['categoria_id'] = ['type' => 'integer', 'description' => 'ID de la categoría del catálogo de lo que pide ([Cat N]), la más específica que conozcas, si aún no hay un ítem'];
+        }
+
         foreach ($profile->activeFields()->get() as $f) {
             $leadProps[$f->key] = [
                 'type' => $f->type === 'number' ? 'number' : 'string',
@@ -380,6 +386,13 @@ class ChatbotService
         }
         if (! empty($args['resumen'])) {
             $lead->summary = $args['resumen'];
+        }
+        // Ítem / categoría del catálogo (solo si existen y están en el catálogo de este perfil)
+        if (! empty($args['item_id']) && ($item = $profile->catalogQuery()->find((int) $args['item_id']))) {
+            $lead->catalog_item_id = $item->id;
+            $lead->category_id = $item->category_id ?? $lead->category_id;
+        } elseif (! empty($args['categoria_id']) && \App\Models\Category::whereKey((int) $args['categoria_id'])->exists()) {
+            $lead->category_id = (int) $args['categoria_id'];
         }
         $lead->data = $data;
 

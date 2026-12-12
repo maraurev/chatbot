@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Storage;
 /**
  * Conversación y leads van amarrados: son la atención de un contacto en una línea.
  * Eliminar uno elimina el otro (mensajes, archivos y TODOS sus leads), y queda el motivo en el historial.
+ * Si el contacto era cliente, también sale de la lista de clientes.
  */
 class ConversationRemover
 {
@@ -28,6 +29,7 @@ class ConversationRemover
             'leads' => $leads->count(),
             'won' => $leads->where('status', 'ganado')->count(),
             'hasConversation' => (bool) $conversation,
+            'isClient' => (bool) Contact::whereKey($contactId)->value('is_client'),
         ];
     }
 
@@ -57,6 +59,10 @@ class ConversationRemover
                 'deleted_by_name' => $by->name,
             ]);
             $leads->delete();
+            // Si era cliente, sale de la lista de clientes (con su calificación y notas)
+            if ($contact?->is_client) {
+                $contact->update(['is_client' => false, 'client_rating' => null, 'client_notes' => null, 'client_since' => null, 'client_marked_by' => null]);
+            }
             if ($conversation) {
                 Message::where('conversation_id', $conversation->id)->delete();
                 $conversation->delete();

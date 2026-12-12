@@ -20,6 +20,8 @@ export default function ClientShow({ client, leads, conversations, stats, rating
                     <div>
                         <div className="text-lg font-bold">{title}</div>
                         <div className="text-muted">{client.phone}</div>
+                        {client.email && <div className="text-muted break-all">{client.email}</div>}
+                        {client.document && <div className="text-muted">RUC/DNI {client.document}</div>}
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                         {client.rating ? <ClientChip client={{ rating: client.rating, tone: client.ratingTone }} /> : <Chip>Sin calificar</Chip>}
@@ -50,6 +52,7 @@ export default function ClientShow({ client, leads, conversations, stats, rating
                                             <div className="w-20 shrink-0 text-xs text-muted tabular-nums pt-0.5">{l.date}</div>
                                             <div className="flex-1 min-w-0">
                                                 <div className="font-medium">{l.interest || 'Consulta'}</div>
+                                                {l.category && <div className="text-xs text-muted">{l.category}</div>}
                                                 {l.summary && <p className="text-sm text-muted mt-0.5 line-clamp-2">{l.summary}</p>}
                                                 <div className="text-xs text-muted mt-1">{[l.line, l.assignee].filter(Boolean).join(' · ')}</div>
                                             </div>

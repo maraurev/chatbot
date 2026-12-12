@@ -10,7 +10,7 @@ class Lead extends Model
 {
     protected $fillable = [
         'contact_id', 'whatsapp_line_id', 'bot_profile_id', 'assigned_user_id', 'taken_at',
-        'name', 'interest', 'data', 'summary', 'status', 'notes',
+        'name', 'interest', 'data', 'summary', 'status', 'notes', 'category_id', 'catalog_item_id',
     ];
 
     protected $casts = ['data' => 'array', 'taken_at' => 'datetime'];
@@ -92,5 +92,16 @@ class Lead extends Model
         return $user->isAdmin()
             || (int) $this->assigned_user_id === (int) $user->id
             || ($this->assigned_user_id === null && in_array((int) $this->whatsapp_line_id, $user->lineIds(), true));
+    }
+
+    /** Categoría del catálogo de lo que pidió (la anota el bot). */
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(Category::class);
+    }
+
+    public function catalogItem(): BelongsTo
+    {
+        return $this->belongsTo(CatalogItem::class);
     }
 }

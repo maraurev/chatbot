@@ -65,6 +65,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 
         // Clientes recurrentes (los marca una persona después de atenderlos)
         Route::get('/clientes', [\App\Http\Controllers\ClientController::class, 'index'])->name('clients.index');
+        Route::get('/clientes/exportar', [\App\Http\Controllers\ClientController::class, 'export'])->name('clients.export');
         Route::get('/clientes/{contact}', [\App\Http\Controllers\ClientController::class, 'show'])->name('clients.show');
     });
 

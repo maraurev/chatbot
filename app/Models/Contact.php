@@ -70,6 +70,35 @@ class Contact extends Model
         return ! $lines || ($lineId && in_array($lineId, array_map('intval', $lines), true)) ? $this->personal_mode : null;
     }
 
+    /**
+     * Correo y RUC/DNI que dio en sus leads (cada perfil puede llamar distinto a sus campos).
+     * Toma el dato más reciente. Usa la relación leads si ya está cargada.
+     */
+    public function leadDetails(): array
+    {
+        $found = ['email' => null, 'document' => null];
+        $leads = $this->relationLoaded('leads') ? $this->leads->sortByDesc('id') : $this->leads()->latest('id')->get(['id', 'data']);
+        foreach ($leads as $lead) {
+            foreach ((array) $lead->data as $key => $value) {
+                $value = is_scalar($value) ? trim((string) $value) : '';
+                if ($value === '') {
+                    continue;
+                }
+                $key = mb_strtolower($key);
+                if (! $found['email'] && (str_contains($value, '@') && preg_match('/correo|e-?mail|mail/', $key))) {
+                    $found['email'] = $value;
+                } elseif (! $found['document'] && preg_match('/(^|_)ruc($|_)|dni|documento|(^|_)doc($|_)|carnet/', $key)) {
+                    $found['document'] = $value;
+                }
+            }
+            if ($found['email'] && $found['document']) {
+                break;
+            }
+        }
+
+        return $found;
+    }
+
     /** Marca (o desmarca) sus conversaciones como personales según las líneas elegidas. */
     public function syncPersonalConversations(): void
     {
