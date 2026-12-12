@@ -6,7 +6,7 @@ import Icon from '../../components/Icon';
 import { StatusChip } from '../../components/lead';
 import { ClientCard, ClientChip, ClientWarning } from '../../components/client';
 import { MicButton, RecorderBar, useVoiceRecorder } from '../../components/VoiceRecorder';
-import { Button, Card, Chip } from '../../components/ui';
+import { Button, Card, Chip, Field, Modal } from '../../components/ui';
 import { Page } from '../../components/ui';
 import { route } from '../../lib/route';
 
@@ -16,6 +16,7 @@ export default function ConversationShow({ conversation: c, messages, list, lead
     const [assignTo, setAssignTo] = useState(c.assigneeId ?? '');
     useEffect(() => setAssignTo(c.assigneeId ?? ''), [c.assigneeId]);
 
+    const [deleting, setDeleting] = useState(false);
     const post = (name, data = {}) => router.post(route(name, c.id), data, { preserveScroll: true, preserveState: true });
 
     return (
@@ -52,6 +53,11 @@ export default function ConversationShow({ conversation: c, messages, list, lead
                                 <Icon name={c.botActive ? 'pause' : 'play'} className="w-4 h-4" />{c.botActive ? 'Pausar bot' : 'Reactivar bot'}
                             </Button>
                         )}
+                        {auth.isAdmin && (
+                            <Button variant="quiet" size="sm" onClick={() => setDeleting(true)} title="Eliminar conversación" aria-label="Eliminar conversación">
+                                <Icon name="trash" className="w-4 h-4" />
+                            </Button>
+                        )}
                     </div>
 
                     {c.personal && <p className="px-4 sm:px-5 py-2 text-sm border-b border-line bg-raised text-muted">Número personal: el bot no responde, no se crean leads y los mensajes se borran solos después de unos días.</p>}
@@ -59,6 +65,7 @@ export default function ConversationShow({ conversation: c, messages, list, lead
                     <ChatThread messages={messages} className="h-[calc(100dvh-20rem)] min-h-[320px]" />
                     <Composer c={c} accept={accept} maxMb={maxMb} isAdmin={auth.isAdmin} />
                 </Card>
+                {auth.isAdmin && <DeleteConversationModal open={deleting} onClose={() => setDeleting(false)} c={c} />}
 
                 <aside className="space-y-6 lg:col-start-2 min-[1500px]:col-start-auto min-[1500px]:sticky min-[1500px]:top-24 grid sm:grid-cols-2 min-[1500px]:grid-cols-1 gap-6 space-y-0! items-start">
                     {!c.personal && (
@@ -174,5 +181,27 @@ function Composer({ c, accept, maxMb, isAdmin }) {
                 {c.inPool && !isAdmin && ' Al responder, la conversación pasa a ser tuya.'}
             </p>
         </form>
+    );
+}
+
+/** Solo administradores: se pide el motivo, que queda en el historial de eliminadas. */
+function DeleteConversationModal({ open, onClose, c }) {
+    const form = useForm({ reason: '' });
+    useEffect(() => { if (open) form.reset(); }, [open]);
+    const submit = (e) => {
+        e?.preventDefault();
+        form.delete(route('conversations.destroy', c.id), { onSuccess: onClose });
+    };
+    return (
+        <Modal open={open} onClose={onClose} title="Eliminar conversación"
+               footer={<><Button variant="quiet" onClick={onClose}>Cancelar</Button>
+                   <Button variant="danger" onClick={submit} loading={form.processing} disabled={form.data.reason.trim().length < 5}>Eliminar conversación</Button></>}>
+            <form onSubmit={submit} className="space-y-4 text-sm">
+                <p>Se borrarán los mensajes y archivos de la conversación con <strong>{c.name}</strong> en {c.lineLabel}. No se puede deshacer. Sus leads se conservan, y si vuelve a escribir empezará una conversación nueva.</p>
+                <Field label="Motivo" hint="Queda en Conversaciones › Eliminadas, junto con tu nombre y la fecha." error={form.errors.reason} required>
+                    {(id) => <textarea id={id} rows={3} autoFocus value={form.data.reason} onChange={(e) => form.setData('reason', e.target.value)} className="w-full" placeholder="Ej.: número equivocado, spam, pedido del cliente…" />}
+                </Field>
+            </form>
+        </Modal>
     );
 }

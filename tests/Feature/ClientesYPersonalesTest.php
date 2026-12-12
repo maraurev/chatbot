@@ -242,8 +242,8 @@ class ClientesYPersonalesTest extends TestCase
 
     public function test_limpieza_se_configura_y_cero_es_nunca(): void
     {
-        $this->actingAs($this->admin)->post('/configuracion/limpieza', ['retention_media_days' => 0, 'retention_chat_days' => 0, 'retention_personal_days' => 3])->assertSessionHasNoErrors();
-        $this->actingAs($this->admin)->post('/configuracion/limpieza', ['retention_media_days' => -1, 'retention_chat_days' => 0, 'retention_personal_days' => 3])->assertSessionHasErrors('retention_media_days');
+        $this->actingAs($this->admin)->post('/configuracion/limpieza', ['retention_media_days' => 0, 'retention_chat_days' => 0, 'retention_personal_days' => 3, 'retention_deletions_days' => 120])->assertSessionHasNoErrors();
+        $this->actingAs($this->admin)->post('/configuracion/limpieza', ['retention_media_days' => -1, 'retention_chat_days' => 0, 'retention_personal_days' => 3, 'retention_deletions_days' => 120])->assertSessionHasErrors('retention_media_days');
 
         $contact = Contact::create(['phone' => '51900000020']);
         $conv = Conversation::create(['contact_id' => $contact->id, 'whatsapp_line_id' => $this->line->id, 'last_message_at' => now()->subYears(3)]);

@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Storage;
  * - Archivos (audios, fotos, documentos) de quien no es cliente: después de N días.
  * - Conversaciones completas de quien no es cliente: después de N días sin mensajes (los leads se conservan).
  * - Conversaciones personales (familiares): después de unos pocos días.
+ * - Historial de conversaciones eliminadas (motivos): después de N días.
  * Cada plazo se cambia en Configuración › Limpieza; 0 = no borrar nunca.
  */
 class PurgeOldData extends Command
@@ -22,6 +23,7 @@ class PurgeOldData extends Command
     public const DEFAULT_MEDIA_DAYS = 90;
     public const DEFAULT_CHAT_DAYS = 180;
     public const DEFAULT_PERSONAL_DAYS = 7;
+    public const DEFAULT_DELETIONS_DAYS = 120;
 
     protected $signature = 'app:limpiar {--tenant= : Solo una empresa (subdominio)} {--dry-run : Solo contar, sin borrar}';
 
@@ -56,9 +58,16 @@ class PurgeOldData extends Command
         $mediaDays = $days('retention_media_days', self::DEFAULT_MEDIA_DAYS);
         $chatDays = $days('retention_chat_days', self::DEFAULT_CHAT_DAYS);
         $personalDays = $days('retention_personal_days', self::DEFAULT_PERSONAL_DAYS);
+        $deletionDays = $days('retention_deletions_days', self::DEFAULT_DELETIONS_DAYS);
 
         $notClient = fn ($q) => $q->whereHas('contact', fn ($c) => $c->where('is_client', false));
-        $removed = ['archivos' => 0, 'conversaciones' => 0, 'personales' => 0];
+        $removed = ['archivos' => 0, 'conversaciones' => 0, 'personales' => 0, 'historial de eliminadas' => 0];
+
+        // 0) Historial de conversaciones eliminadas
+        if ($deletionDays) {
+            $old = \App\Models\ConversationDeletion::where('created_at', '<', now()->subDays($deletionDays));
+            $removed['historial de eliminadas'] = $dry ? $old->count() : $old->delete();
+        }
 
         // 1) Conversaciones personales viejas
         if ($personalDays) {

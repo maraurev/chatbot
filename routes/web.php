@@ -74,6 +74,9 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     Route::middleware('module:conversations')->group(function () {
         Route::get('/conversaciones', [ConversationController::class, 'index'])->name('conversations.index');
+        // Historial de eliminadas (antes de {conversation} para que no choque la ruta)
+        Route::get('/conversaciones/eliminadas', [\App\Http\Controllers\ConversationDeletionController::class, 'index'])->name('conversations.deleted');
+        Route::delete('/conversaciones/{conversation}', [\App\Http\Controllers\ConversationDeletionController::class, 'destroy'])->name('conversations.destroy');
         Route::get('/conversaciones/{conversation}', [ConversationController::class, 'show'])->name('conversations.show');
         Route::post('/conversaciones/{conversation}/responder', [ConversationController::class, 'reply'])->name('conversations.reply');
         Route::post('/conversaciones/{conversation}/bot', [ConversationController::class, 'toggleBot'])->name('conversations.toggle');

@@ -21,13 +21,14 @@ class SettingsController extends Controller
         // El Phone Number ID y el token ahora son de cada línea (módulo Líneas)
         'whatsapp' => ['wa_verify_token', 'wa_app_secret', 'wa_api_version'],
         // Limpieza automática (días; 0 = nunca). Los clientes no se borran.
-        'limpieza' => ['retention_media_days', 'retention_chat_days', 'retention_personal_days'],
+        'limpieza' => ['retention_media_days', 'retention_chat_days', 'retention_personal_days', 'retention_deletions_days'],
     ];
 
     private const RETENTION_DEFAULTS = [
         'retention_media_days' => \App\Console\Commands\PurgeOldData::DEFAULT_MEDIA_DAYS,
         'retention_chat_days' => \App\Console\Commands\PurgeOldData::DEFAULT_CHAT_DAYS,
         'retention_personal_days' => \App\Console\Commands\PurgeOldData::DEFAULT_PERSONAL_DAYS,
+        'retention_deletions_days' => \App\Console\Commands\PurgeOldData::DEFAULT_DELETIONS_DAYS,
     ];
 
     public function index()
@@ -62,6 +63,7 @@ class SettingsController extends Controller
             'retention_media_days' => [Rule::requiredIf($section === 'limpieza'), 'nullable', 'integer', 'between:0,3650'],
             'retention_chat_days' => [Rule::requiredIf($section === 'limpieza'), 'nullable', 'integer', 'between:0,3650'],
             'retention_personal_days' => [Rule::requiredIf($section === 'limpieza'), 'nullable', 'integer', 'between:0,3650'],
+            'retention_deletions_days' => [Rule::requiredIf($section === 'limpieza'), 'nullable', 'integer', 'between:0,3650'],
         ], [
             'between' => 'Escribe un número de días entre 0 y 3650.',
             'required' => 'Escribe un número de días (0 = no borrar nunca).',

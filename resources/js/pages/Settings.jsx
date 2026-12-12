@@ -187,11 +187,13 @@ function Cleanup({ values: v }) {
         retention_media_days: String(v.retention_media_days ?? 90),
         retention_chat_days: String(v.retention_chat_days ?? 180),
         retention_personal_days: String(v.retention_personal_days ?? 7),
+        retention_deletions_days: String(v.retention_deletions_days ?? 120),
     });
     const rows = [
         ['retention_media_days', 'Archivos de quien no es cliente', 'Audios, fotos y documentos. El mensaje queda, sin el archivo.'],
         ['retention_chat_days', 'Conversaciones de quien no es cliente', 'Se borran si no hubo mensajes en ese tiempo. Los leads se conservan.'],
         ['retention_personal_days', 'Conversaciones personales', 'Familiares y conocidos de la lista de números personales.'],
+        ['retention_deletions_days', 'Historial de conversaciones eliminadas', 'Los motivos de cada eliminación (Conversaciones › Eliminadas).'],
     ];
     return (
         <SectionForm section="limpieza" form={form}>

@@ -2,7 +2,7 @@ import { Head, router, usePage, usePoll } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import ConversationList from '../../components/ConversationList';
 import Icon from '../../components/Icon';
-import { Card, Page, Pagination } from '../../components/ui';
+import { Button, Card, Page, Pagination } from '../../components/ui';
 import { clean, route } from '../../lib/route';
 
 export default function ConversationsIndex({ conversations, lines, sellers, filters, personalCount }) {
@@ -19,7 +19,7 @@ export default function ConversationsIndex({ conversations, lines, sellers, filt
     }, [q]);
 
     return (
-        <Page title="Conversaciones">
+        <Page title="Conversaciones" actions={auth.isAdmin && <Button variant="quiet" size="sm" href={route('conversations.deleted')}><Icon name="trash" className="w-4 h-4" />Eliminadas</Button>}>
             <Head title="Conversaciones" />
             <div className="grid lg:grid-cols-[380px_1fr] gap-6">
                 <Card className="overflow-hidden">
