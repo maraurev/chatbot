@@ -28,7 +28,7 @@ export default function ClientShow({ client, leads, conversations, stats, rating
                         <Chip>Desde {client.since}</Chip>
                     </div>
                     <dl className="grid grid-cols-3 gap-2 text-center">
-                        {[['Pedidos', stats.requests], ['Concretados', stats.won], ['Perdidos', stats.lost]].map(([k, v]) => (
+                        {[['Atenciones', stats.requests], ['Concretadas', stats.won], ['No concretadas', stats.lost], ['Reclamos', stats.complaints], ['Observaciones', stats.remarks]].map(([k, v]) => (
                             <div key={k} className="rounded-control bg-raised py-2"><dd className="text-xl font-bold tabular-nums">{v}</dd><dt className="text-xs text-muted">{k}</dt></div>
                         ))}
                     </dl>

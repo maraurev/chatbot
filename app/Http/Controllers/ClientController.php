@@ -110,6 +110,10 @@ class ClientController extends Controller
             'recurrent' => $wonBy->filter(fn ($n) => $n >= 2)->count(),
             'avgRequests' => $ids->count() ? round($leads->count() / $ids->count(), 1) : 0,
             'wonTotal' => $won->count(),
+            // Cómo terminaron sus atenciones (se registra al reactivar el bot o al cambiar el estado del lead)
+            'attentions' => collect(\App\Models\Lead::OUTCOMES)->keys()->map(fn ($s) => [
+                'value' => $s, 'label' => \App\Models\Lead::STATUSES[$s], 'count' => $leads->where('status', $s)->count(),
+            ])->values(),
             'ratings' => collect(Contact::RATINGS)->map(fn ($label, $value) => [
                 'value' => $value, 'label' => $label, 'tone' => Present::RATING_TONES[$value],
                 'count' => Contact::whereIn('id', $ids)->where('client_rating', $value)->count(),
@@ -153,6 +157,8 @@ class ClientController extends Controller
                 'requests' => $leads->count(),
                 'won' => $leads->where('status', 'ganado')->count(),
                 'lost' => $leads->where('status', 'perdido')->count(),
+                'complaints' => $leads->where('status', 'reclamo')->count(),
+                'remarks' => $leads->where('status', 'observacion')->count(),
             ],
             'ratings' => Present::ratings(),
         ]);

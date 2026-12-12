@@ -121,4 +121,37 @@ class ReactivarBotTest extends TestCase
         $this->actingAs($this->admin)->put("/lineas/{$this->line->id}", ['phone_number_id' => '1001', 'name' => $this->line->name, 'bot_profile_id' => $this->line->bot_profile_id, 'returning_profile_id' => $postventa->id, 'bot_active' => 1, 'active' => 1])->assertSessionHasNoErrors();
         $this->assertSame($postventa->id, $this->line->fresh()->returning_profile_id);
     }
+
+    public function test_siempre_pregunta_como_termino_la_atencion(): void
+    {
+        $this->actingAs($this->admin)->post("/conversaciones/{$this->conv->id}/bot", [])->assertSessionHasErrors('outcome');
+        $this->assertFalse($this->conv->fresh()->bot_active);
+    }
+
+    public function test_lead_ya_marcado_ganado_en_leads_viene_elegido_y_se_puede_cambiar(): void
+    {
+        Lead::first()->update(['status' => 'ganado']); // lo marcaron en Leads antes de reactivar
+        $this->actingAs($this->admin)->get("/conversaciones/{$this->conv->id}")
+            ->assertInertia(fn (Assert $p) => $p->where('reactivation.lead.status', 'ganado')->where('reactivation.openLead', null));
+
+        $this->actingAs($this->admin)->post("/conversaciones/{$this->conv->id}/bot", ['outcome' => 'reclamo']);
+        $this->assertSame('reclamo', Lead::sole()->status, 'La respuesta al reactivar manda');
+    }
+
+    public function test_reclamo_sin_lead_se_registra_igual_y_cuenta_en_estadisticas(): void
+    {
+        $this->actingAs($this->admin)->post("/conversaciones/{$this->conv->id}/bot", ['outcome' => 'ganado']);
+        // Nueva atención: el cliente escribe un reclamo y un asesor lo atiende directo (el bot no creó lead)
+        $this->conv->refresh()->update(['bot_active' => false]);
+        $this->conv->messages()->create(['direction' => 'in', 'sender' => 'cliente', 'type' => 'text', 'body' => 'La máquina llegó tarde']);
+
+        $this->actingAs($this->admin)->post("/conversaciones/{$this->conv->id}/bot", ['outcome' => 'reclamo']);
+        $this->assertSame(['ganado', 'reclamo'], Lead::orderBy('id')->pluck('status')->all(), 'El lead anterior no se toca; el reclamo queda como atención nueva');
+
+        $this->conv->contact->update(['is_client' => true]);
+        $this->actingAs($this->admin)->get('/clientes')->assertInertia(fn (Assert $p) => $p
+            ->where('stats.attentions.0.count', 1)
+            ->where('stats.attentions.2.value', 'reclamo')
+            ->where('stats.attentions.2.count', 1));
+    }
 }

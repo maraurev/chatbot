@@ -86,7 +86,7 @@ Cada contacto es de uno de tres tipos:
 
 ## Reactivar el bot
 
-Cuando un asesor atiende, el bot se pausa en esa conversación. Al pulsar **Reactivar bot** se pregunta cómo quedó el pedido abierto (se concretó / no se concretó / sigue abierto) y con qué perfil sigue atendiendo. El bot deja de leer los mensajes de la atención anterior y recibe solo una nota corta de cómo terminó: no repite la derivación y gasta menos tokens.
+Cuando un asesor atiende, el bot se pausa en esa conversación. Al pulsar **Reactivar bot** siempre se pregunta, primero, cómo terminó la atención (se concretó / no se concretó / fue un reclamo / fue una observación; o sigue abierto si hay un pedido en curso) y, después, con qué perfil sigue atendiendo. La respuesta queda en el lead de esa atención (si no hubo lead, se crea uno) y alimenta las estadísticas de Clientes. El bot deja de leer los mensajes de la atención anterior y recibe solo una nota corta de cómo terminó: no repite la derivación y gasta menos tokens.
 
 Cada línea puede tener un **perfil para clientes que vuelven** (Líneas WhatsApp), por ejemplo uno de postventa: se propone al reactivar y atiende a los clientes guardados cuando escriben a una línea por primera vez.
 

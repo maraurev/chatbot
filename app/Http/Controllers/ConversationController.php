@@ -77,6 +77,8 @@ class ConversationController extends Controller
                 'profiles' => \App\Models\BotProfile::orderBy('name')->get(['id', 'name']),
                 'defaultProfileId' => $c->line?->returning_profile_id ?? $c->bot_profile_id ?? $c->line?->bot_profile_id,
                 'openLead' => ($open = app(\App\Services\ChatbotService::class)->openLead($c)) ? ['interest' => $open->interest, 'status' => $open->status, 'statusLabel' => $open->statusLabel()] : null,
+                // Lead de esta atención aunque ya esté cerrado (ej. lo marcaron ganado en Leads)
+                'lead' => ($chapter = $open ?? app(\App\Services\ChatbotService::class)->chapterLead($c)) ? ['interest' => $chapter->interest, 'status' => $chapter->status] : null,
             ],
             'ratings' => Present::ratings(),
             'list' => $list->map(fn ($x) => Present::conversationItem($x)),
@@ -188,7 +190,9 @@ class ConversationController extends Controller
         // Reactivar: cerrar el capítulo anterior y elegir con qué perfil sigue
         $data = $request->validate([
             'profile_id' => ['nullable', 'integer', 'exists:bot_profiles,id'],
-            'outcome' => ['nullable', 'in:ganado,perdido,abierto'],
+            'outcome' => ['required', 'in:ganado,perdido,reclamo,observacion,abierto'],
+        ], [
+            'outcome.required' => 'Indica cómo terminó la atención.',
         ]);
         app(\App\Services\ChatbotService::class)->reactivate(
             $conversation,

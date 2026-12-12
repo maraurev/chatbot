@@ -112,6 +112,17 @@ function Stats({ stats: s }) {
                     <Kpi label="Pedidos por cliente" value={s.avgRequests} note="en promedio" />
                 </div>
                 <div>
+                    <div className="text-sm text-muted mb-2">Cómo terminaron sus atenciones</div>
+                    <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        {s.attentions.map((a) => (
+                            <div key={a.value} className="rounded-control bg-raised px-3 py-2">
+                                <dd className="text-lg font-bold tabular-nums">{a.count}</dd>
+                                <dt className="text-xs text-muted">{{ ganado: 'Concretadas', perdido: 'No concretadas', reclamo: 'Reclamos', observacion: 'Observaciones' }[a.value]}</dt>
+                            </div>
+                        ))}
+                    </dl>
+                </div>
+                <div>
                     <div className="text-sm text-muted mb-2">Calificación</div>
                     <div className="flex h-2.5 rounded-full overflow-hidden bg-raised" role="img" aria-label={s.ratings.map((r) => `${r.label}: ${r.count}`).join(', ')}>
                         {s.ratings.filter((r) => r.count).map((r) => <div key={r.value} className={bar[r.tone]} style={{ width: `${pct(r.count, rated)}%` }} />)}

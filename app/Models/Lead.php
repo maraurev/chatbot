@@ -21,6 +21,17 @@ class Lead extends Model
         'requiere_atencion' => 'Requiere atención',
         'ganado' => 'Ganado',
         'perdido' => 'Perdido',
+        // Atenciones cerradas que no son una venta (se registran al reactivar el bot)
+        'reclamo' => 'Reclamo',
+        'observacion' => 'Observación',
+    ];
+
+    /** Cómo puede terminar una atención (lo pregunta el panel al reactivar el bot). */
+    public const OUTCOMES = [
+        'ganado' => 'se concretó',
+        'perdido' => 'no se concretó',
+        'reclamo' => 'fue un reclamo',
+        'observacion' => 'fue una observación',
     ];
 
     public const STATUS_COLORS = [
@@ -29,6 +40,8 @@ class Lead extends Model
         'requiere_atencion' => 'bg-danger-soft text-danger',
         'ganado' => 'bg-brand-soft text-brand',
         'perdido' => 'bg-raised text-muted',
+        'reclamo' => 'bg-orange-100 text-orange-800 dark:bg-orange-400/15 dark:text-orange-300',
+        'observacion' => 'bg-slate-200 text-slate-700 dark:bg-slate-400/15 dark:text-slate-300',
     ];
 
     public function contact(): BelongsTo

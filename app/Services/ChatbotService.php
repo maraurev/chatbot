@@ -542,38 +542,64 @@ class ChatbotService
     /** Lead abierto de este cliente en esta línea. */
     /**
      * Reactivar el bot después de que lo atendió una persona = cerrar el capítulo anterior.
-     * - outcome: cómo quedó el pedido abierto (ganado | perdido | abierto).
-     * - El bot deja de leer los mensajes anteriores (ahorra tokens y no repite la derivación):
-     *   recibe solo una nota corta de cómo terminó y los mensajes nuevos.
+     * outcome (siempre se pregunta): ganado | perdido | reclamo | observacion, o "abierto" si sigue el mismo pedido.
+     * Queda registrado en el lead de esta atención (si no hubo lead, se crea uno para que cuente en las estadísticas).
+     * El bot deja de leer los mensajes anteriores: recibe solo una nota corta de cómo terminó y los mensajes nuevos.
      */
     public function reactivate(Conversation $conversation, ?BotProfile $profile = null, ?string $outcome = null): void
     {
-        $lead = $this->openLead($conversation);
-        if ($lead && in_array($outcome, ['ganado', 'perdido'], true)) {
-            $lead->update(['status' => $outcome]);
-            $this->appendNote($lead, 'Cerrado al reactivar el bot: ' . ($outcome === 'ganado' ? 'concretado' : 'no se concretó'));
-            $lead = null;
-        } elseif ($lead && $lead->status === 'requiere_atencion') {
-            $lead->update(['status' => 'en_proceso']); // ya lo atendió una persona
+        $open = $this->openLead($conversation);
+        $lead = $open ?? $this->chapterLead($conversation);
+
+        if ($outcome === 'abierto' && $open) {
+            if ($open->status === 'requiere_atencion') {
+                $open->update(['status' => 'en_proceso']); // ya lo atendió una persona
+            }
+        } elseif (isset(Lead::OUTCOMES[$outcome])) {
+            if (! $lead) {
+                // Atención sin lead del bot (ej. un reclamo que el asesor atendió directo): se registra igual
+                $lead = Lead::create([
+                    'contact_id' => $conversation->contact_id,
+                    'whatsapp_line_id' => $conversation->whatsapp_line_id,
+                    'bot_profile_id' => $conversation->effectiveProfile()?->id,
+                    'assigned_user_id' => $conversation->assigned_user_id,
+                    'name' => $conversation->contact?->name,
+                    'status' => $outcome,
+                ]);
+            } elseif ($lead->status !== $outcome) {
+                $lead->update(['status' => $outcome]);
+            }
+            $this->appendNote($lead, 'Cierre de la atención al reactivar el bot: ' . Lead::OUTCOMES[$outcome]);
+            $open = null;
         }
 
-        $last = $lead ?? Lead::where('contact_id', $conversation->contact_id)->where('whatsapp_line_id', $conversation->whatsapp_line_id)->latest('id')->first();
-        $about = $last ? trim(($last->interest ?: 'consulta') . ($last->summary ? ': ' . Str::limit($last->summary, 200) : '')) : null;
+        $about = $lead ? trim(($lead->interest ?: ($lead->status === 'reclamo' ? 'reclamo' : 'consulta')) . ($lead->summary ? ': ' . Str::limit($lead->summary, 200) : '')) : null;
 
-        $note = $lead
-            ? "UN ASESOR YA ATENDIÓ A ESTE CLIENTE y ahora vuelves tú a continuar el mismo pedido" . ($about ? " ({$about})" : '') . '. '
+        $note = $open
+            ? 'UN ASESOR YA ATENDIÓ A ESTE CLIENTE y ahora vuelves tú a continuar el mismo pedido' . ($about ? " ({$about})" : '') . '. '
               . 'Ya fue atendido por una persona: no lo derives otra vez por lo mismo; ayúdalo con lo que pida y deriva solo si surge algo nuevo que lo requiera.'
-            : 'ATENCIÓN ANTERIOR (YA TERMINADA, la atendió un asesor)' . ($about ? ": {$about}" . ($last?->status === 'ganado' ? ' (concretado)' : ($last?->status === 'perdido' ? ' (no se concretó)' : '')) : '') . '.'
+            : 'ATENCIÓN ANTERIOR (YA TERMINADA, la atendió un asesor)' . ($about ? ": {$about}" : '') . (isset(Lead::OUTCOMES[$outcome]) ? ' — ' . Lead::OUTCOMES[$outcome] : '') . '.'
               . "\nLo que el cliente escriba ahora es una consulta nueva: atiéndelo desde cero con tus instrucciones (puedes mencionar lo anterior si viene al caso). No lo derives por el tema anterior; deriva solo si lo nuevo lo requiere.";
 
         $conversation->update([
             'bot_active' => true,
             'bot_profile_id' => $profile?->id ?? $conversation->bot_profile_id,
             'context_from_id' => $conversation->messages()->max('id'),
+            // los leads que vengan después son de la nueva atención
+            'context_lead_id' => Lead::where('contact_id', $conversation->contact_id)->where('whatsapp_line_id', $conversation->whatsapp_line_id)->max('id'),
             'previous_context' => $note,
             'summary' => null,
             'summary_until_id' => null,
         ]);
+    }
+
+    /** Lead de la atención actual (creado después de la última reactivación), aunque ya esté cerrado. */
+    public function chapterLead(Conversation $conversation): ?Lead
+    {
+        return Lead::where('contact_id', $conversation->contact_id)
+            ->where('whatsapp_line_id', $conversation->whatsapp_line_id)
+            ->when($conversation->context_lead_id, fn ($q, $id) => $q->where('id', '>', $id))
+            ->latest('id')->first();
     }
 
     public function openLead(Conversation $conversation): ?Lead
