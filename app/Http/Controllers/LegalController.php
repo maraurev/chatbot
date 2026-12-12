@@ -11,7 +11,7 @@ class LegalController extends Controller
     {
         return Inertia::render('Legal/Privacy', [
             'platform' => config('andeanbot'),
-            'updated' => now()->locale('es')->isoFormat('D [de] MMMM [de] YYYY'),
+            'updated' => '12 de diciembre de 2026', // cambiar al modificar el texto de la política
         ]);
     }
 }

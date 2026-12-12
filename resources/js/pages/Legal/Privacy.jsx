@@ -53,6 +53,8 @@ export default function Privacy({ platform: p, updated }) {
                 <section>
                     <h2>Cuánto tiempo los guardamos</h2>
                     <p>Conservamos las conversaciones y los datos de tu solicitud mientras la empresa los necesite para atenderte y darle seguimiento, mientras tenga contratado el servicio, o hasta que pidas eliminarlos.</p>
+                    <p className="mt-2">Si no llegas a ser cliente de la empresa, los archivos que envíes (audios, fotos, documentos) y las conversaciones se eliminan automáticamente después de un tiempo sin actividad, según los plazos que defina la empresa.</p>
+                    <p className="mt-2">Si eres cliente, la empresa puede conservar tu historial de pedidos y una valoración interna de la relación comercial, para atenderte mejor cuando vuelvas a escribir. Esa valoración solo la ve el personal de la empresa: el asistente virtual no la usa. Puedes pedir verla, corregirla o eliminarla en cualquier momento.</p>
                 </section>
                 <section id="eliminacion">
                     <h2>Tus derechos y cómo eliminar tus datos</h2>

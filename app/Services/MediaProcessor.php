@@ -27,14 +27,16 @@ class MediaProcessor
     ) {}
 
     /** Descarga (si hace falta) y entiende un archivo que envió el cliente. Nunca lanza excepción. */
-    public function processIncoming(Message $message, ?WhatsAppLine $line): void
+    public function processIncoming(Message $message, ?WhatsAppLine $line, bool $understand = true): void
     {
         try {
             if (! $message->media_path && $message->media_wa_id && $line) {
                 $file = $this->wa->downloadMedia($line, $message->media_wa_id);
                 $this->storeBytes($message, $file['body'], $message->media_mime ?: $file['mime'], $message->media_name);
             }
-            $this->understand($message, $line?->id);
+            if ($understand) {
+                $this->understand($message, $line?->id);
+            }
         } catch (\Throwable $e) {
             Log::error('Multimedia: ' . $e->getMessage());
             $message->update(['media_error' => mb_substr($e->getMessage(), 0, 1000)]);

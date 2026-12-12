@@ -14,6 +14,7 @@ const GROUPS = [
         ['dashboard', 'Inicio', 'home', null],
         ['leads.index', 'Leads', 'leads', 'leads'],
         ['conversations.index', 'Conversaciones', 'chats', 'conversations'],
+        ['clients.index', 'Clientes', 'star', 'leads'],
     ]],
     ['Tu bot', [
         ['simulator.index', 'Simulador', 'flask', 'simulator'],
@@ -23,6 +24,7 @@ const GROUPS = [
     ]],
     ['Administración', [
         ['lines.index', 'Líneas WhatsApp', 'phone', 'lines'],
+        ['personal.index', 'Números personales', 'bell-off', 'settings'],
         ['settings.index', 'Configuración', 'gear', 'settings'],
         ['users.index', 'Usuarios', 'users', 'users'],
     ]],

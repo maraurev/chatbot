@@ -46,10 +46,41 @@ class ChatbotService
             $contact->update(['name' => $name]);
         }
 
-        return Conversation::firstOrCreate(
-            ['contact_id' => $contact->id, 'whatsapp_line_id' => $line->id],
-            ['bot_active' => true, 'assigned_user_id' => $assignTo]
-        );
+        $existing = Conversation::where('contact_id', $contact->id)->where('whatsapp_line_id', $line->id)->first();
+        if ($existing) {
+            return $existing;
+        }
+
+        $personal = $contact->personalModeFor($line->id) !== null;
+        // Un cliente que vuelve (o escribe a otra línea) va directo al asesor que lo atendió antes
+        if (! $assignTo && ! $personal && $contact->is_client) {
+            $assignTo = $this->previousAdvisor($contact, $line)?->id;
+        }
+
+        return Conversation::create([
+            'contact_id' => $contact->id,
+            'whatsapp_line_id' => $line->id,
+            'bot_active' => true,
+            'assigned_user_id' => $personal ? null : $assignTo,
+            'is_personal' => $personal,
+        ]);
+    }
+
+    /** Último asesor activo que atendió a este cliente y que puede atender esta línea. */
+    public function previousAdvisor(Contact $contact, WhatsAppLine $line): ?\App\Models\User
+    {
+        $ids = Lead::where('contact_id', $contact->id)->whereNotNull('assigned_user_id')->latest('id')->pluck('assigned_user_id')
+            ->merge(Conversation::where('contact_id', $contact->id)->whereNotNull('assigned_user_id')->latest('last_message_at')->pluck('assigned_user_id'))
+            ->unique();
+
+        foreach ($ids as $id) {
+            $user = \App\Models\User::find($id);
+            if ($user && $user->active && ($user->isAdmin() || in_array((int) $line->id, $user->lineIds(), true))) {
+                return $user;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -102,7 +133,8 @@ class ChatbotService
         $conversation->refresh()->load('contact', 'line.profile');
         $line = $conversation->line;
 
-        if (! $line || ! $line->bot_active || ! $conversation->bot_active || Setting::get('bot_enabled', '1') !== '1') {
+        // Números personales (familiares, conocidos): el bot no interviene
+        if (! $line || $conversation->is_personal || ! $line->bot_active || ! $conversation->bot_active || Setting::get('bot_enabled', '1') !== '1') {
             return null;
         }
 
@@ -503,7 +535,12 @@ class ChatbotService
      */
     private function newLead(Conversation $conversation, BotProfile $profile): Lead
     {
+        // Cliente recurrente: ya sabemos su nombre
+        $contact = $conversation->contact;
+        $name = $contact?->is_client ? ($contact->name ?: $contact->leads()->whereNotNull('name')->latest('id')->value('name')) : null;
+
         return new Lead([
+            'name' => $name,
             'contact_id' => $conversation->contact_id,
             'whatsapp_line_id' => $conversation->whatsapp_line_id,
             'bot_profile_id' => $profile->id,

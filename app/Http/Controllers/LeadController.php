@@ -116,6 +116,8 @@ class LeadController extends Controller
                 'taken' => $lead->taken_at?->diffForHumans(),
                 'updated' => $lead->updated_at?->diffForHumans(),
             ],
+            'contact' => $lead->contact ? Present::client($lead->contact) : null,
+            'ratings' => Present::ratings(),
             'conversation' => $conversation ? [
                 'id' => $conversation->id,
                 'messages' => $conversation->messages->map(fn ($m) => Present::message($m)),

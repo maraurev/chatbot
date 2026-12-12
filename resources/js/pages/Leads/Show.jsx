@@ -2,13 +2,16 @@ import { Head, Link, router, useForm, usePage, usePoll } from '@inertiajs/react'
 import { useState } from 'react';
 import ChatThread from '../../components/Chat';
 import { StatusChip, takeLead } from '../../components/lead';
+import { ClientChip, ClientModal, ClientWarning } from '../../components/client';
+import Icon from '../../components/Icon';
 import SaveBar from '../../components/SaveBar';
 import { Button, Card, Chip, cx, Field, Input, Modal, Page } from '../../components/ui';
 import { route } from '../../lib/route';
 
-export default function LeadShow({ lead, conversation, fields, otherData, canManage, sellers }) {
+export default function LeadShow({ lead, conversation, fields, otherData, canManage, sellers, contact, ratings }) {
     const { auth, statuses } = usePage().props;
-    usePoll(5000, { only: ['lead', 'conversation'] });
+    usePoll(5000, { only: ['lead', 'conversation', 'contact'] });
+    const [clientOpen, setClientOpen] = useState(false);
     const [confirm, setConfirm] = useState(false);
     const [assignTo, setAssignTo] = useState(lead.assigneeId ?? '');
 
@@ -30,6 +33,7 @@ export default function LeadShow({ lead, conversation, fields, otherData, canMan
                     <div className="flex-1 min-w-[220px]">
                         <div className="flex flex-wrap items-center gap-2">
                             <StatusChip status={lead.status} />
+                            <ClientChip client={lead.client} />
                             {lead.inPool ? <Chip tone="pool">En la bolsa</Chip> : <Chip>{lead.assignee}</Chip>}
                             <Chip>{lead.line ?? 'Sin línea'}</Chip>
                             {lead.profile && <Chip>{lead.profile}</Chip>}
@@ -41,6 +45,9 @@ export default function LeadShow({ lead, conversation, fields, otherData, canMan
                         </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
+                        {contact && (contact.isClient
+                            ? <Button variant="quiet" size="sm" href={route('clients.show', contact.id)}><Icon name="star" className="w-3.5 h-3.5" />Historial del cliente</Button>
+                            : <Button variant="quiet" size="sm" onClick={() => setClientOpen(true)}><Icon name="user-check" className="w-3.5 h-3.5" />Guardar como cliente</Button>)}
                         {lead.channel === 'whatsapp' && <a target="_blank" rel="noopener" href={`https://wa.me/${phone}`} className="inline-flex items-center rounded-control font-semibold px-3 py-1.5 text-xs bg-surface border border-line hover:bg-raised">Abrir en WhatsApp</a>}
                         {lead.inPool && <Button variant="pool" onClick={() => takeLead(lead)}>Tomar este lead</Button>}
                         {auth.isAdmin && (
@@ -55,7 +62,9 @@ export default function LeadShow({ lead, conversation, fields, otherData, canMan
                     </div>
                 </div>
                 {lead.summary && <p className="mt-4 text-[15px] leading-relaxed max-w-3xl">{lead.summary}</p>}
+                <ClientWarning contact={contact} className="mt-4" />
             </Card>
+            {contact && <ClientModal open={clientOpen} onClose={() => setClientOpen(false)} contact={contact} ratings={ratings} suggestedName={lead.name} />}
 
             <div className="grid lg:grid-cols-5 gap-6">
                 <Card className="lg:col-span-2 p-4 sm:p-6 h-fit">

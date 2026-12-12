@@ -6,14 +6,15 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Uso en rutas: ->middleware('module:leads') */
+/** Uso en rutas: ->middleware('module:leads') o ->middleware('module:leads,conversations') (cualquiera de los dos). */
 class EnsureModuleAccess
 {
-    public function handle(Request $request, Closure $next, string $module): Response
+    public function handle(Request $request, Closure $next, string ...$modules): Response
     {
         $user = $request->user();
+        $allowed = $user && collect($modules)->contains(fn ($m) => $user->canAccess($m));
 
-        if (! $user || ! $user->canAccess($module)) {
+        if (! $allowed) {
             if ($request->expectsJson()) {
                 return response()->json(['ok' => false, 'error' => 'No tienes permiso para este módulo.'], 403);
             }

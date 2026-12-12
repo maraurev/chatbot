@@ -20,6 +20,14 @@ class SettingsController extends Controller
         'ia' => ['ai_base_url', 'ai_api_key', 'ai_model', 'ai_temperature'],
         // El Phone Number ID y el token ahora son de cada línea (módulo Líneas)
         'whatsapp' => ['wa_verify_token', 'wa_app_secret', 'wa_api_version'],
+        // Limpieza automática (días; 0 = nunca). Los clientes no se borran.
+        'limpieza' => ['retention_media_days', 'retention_chat_days', 'retention_personal_days'],
+    ];
+
+    private const RETENTION_DEFAULTS = [
+        'retention_media_days' => \App\Console\Commands\PurgeOldData::DEFAULT_MEDIA_DAYS,
+        'retention_chat_days' => \App\Console\Commands\PurgeOldData::DEFAULT_CHAT_DAYS,
+        'retention_personal_days' => \App\Console\Commands\PurgeOldData::DEFAULT_PERSONAL_DAYS,
     ];
 
     public function index()
@@ -27,7 +35,7 @@ class SettingsController extends Controller
         $values = [];
         foreach (self::SECTIONS as $keys) {
             foreach ($keys as $k) {
-                $values[$k] = in_array($k, Setting::SECRET_KEYS, true) ? null : Setting::get($k);
+                $values[$k] = in_array($k, Setting::SECRET_KEYS, true) ? null : Setting::get($k, self::RETENTION_DEFAULTS[$k] ?? null);
             }
         }
         $secretsSet = collect(Setting::SECRET_KEYS)->mapWithKeys(fn ($k) => [$k => (bool) Setting::get($k)]);
@@ -51,6 +59,12 @@ class SettingsController extends Controller
             'ai_base_url' => [Rule::requiredIf($section === 'ia'), 'nullable', 'url'],
             'ai_model' => [Rule::requiredIf($section === 'ia'), 'nullable', 'string', 'max:100'],
             'ai_temperature' => ['nullable', 'numeric', 'between:0,2'],
+            'retention_media_days' => [Rule::requiredIf($section === 'limpieza'), 'nullable', 'integer', 'between:0,3650'],
+            'retention_chat_days' => [Rule::requiredIf($section === 'limpieza'), 'nullable', 'integer', 'between:0,3650'],
+            'retention_personal_days' => [Rule::requiredIf($section === 'limpieza'), 'nullable', 'integer', 'between:0,3650'],
+        ], [
+            'between' => 'Escribe un número de días entre 0 y 3650.',
+            'required' => 'Escribe un número de días (0 = no borrar nunca).',
         ]);
 
         foreach (self::SECTIONS[$section] as $key) {

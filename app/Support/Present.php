@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Contact;
 use App\Models\Conversation;
 use App\Models\Lead;
 use App\Models\Message;
@@ -16,6 +17,34 @@ class Present
         ])->values()->all();
     }
 
+    /** Colores de la calificación de clientes (solo para el equipo). */
+    public const RATING_TONES = ['bueno' => 'brand', 'regular' => 'pool', 'malo' => 'danger'];
+
+    public static function ratings(): array
+    {
+        return collect(Contact::RATINGS)->map(fn ($label, $value) => [
+            'value' => $value, 'label' => $label, 'tone' => self::RATING_TONES[$value],
+        ])->values()->all();
+    }
+
+    /** Lo que el equipo ve del contacto en conversaciones y leads. */
+    public static function client(Contact $c): array
+    {
+        return [
+            'id' => $c->id,
+            'name' => $c->name,
+            'phone' => $c->phone,
+            'isClient' => (bool) $c->is_client,
+            'rating' => $c->client_rating,
+            'ratingLabel' => $c->ratingLabel(),
+            'ratingTone' => self::RATING_TONES[$c->client_rating] ?? 'quiet',
+            'notes' => $c->client_notes,
+            'since' => $c->client_since?->format('d/m/Y'),
+            'personalMode' => $c->personal_mode,
+            'personalNote' => $c->personal_note,
+        ];
+    }
+
     public static function lead(Lead $l): array
     {
         return [
@@ -25,6 +54,7 @@ class Present
             'summary' => $l->summary,
             'phone' => $l->contact?->phone,
             'test' => $l->contact?->channel === 'simulador',
+            'client' => $l->contact?->is_client ? ['rating' => $l->contact->client_rating, 'tone' => self::RATING_TONES[$l->contact->client_rating] ?? 'brand'] : null,
             'line' => $l->line?->name,
             'lineId' => $l->whatsapp_line_id,
             'profile' => $l->profile?->name,
@@ -76,6 +106,9 @@ class Present
             'inPool' => $c->isInPool(),
             'botActive' => (bool) $c->bot_active,
             'test' => $c->contact->channel === 'simulador',
+            'personal' => (bool) $c->is_personal,
+            'personalNote' => $c->is_personal ? $c->contact->personal_note : null,
+            'client' => $c->contact->is_client ? ['rating' => $c->contact->client_rating, 'tone' => self::RATING_TONES[$c->contact->client_rating] ?? 'brand'] : null,
         ];
     }
 }

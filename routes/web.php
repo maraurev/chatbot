@@ -60,6 +60,16 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::patch('/leads/{lead}/estado', [LeadController::class, 'updateStatus'])->name('leads.status');
         Route::post('/leads/{lead}/tomar', [LeadController::class, 'take'])->name('leads.take');
         Route::post('/leads/{lead}/asignar', [LeadController::class, 'assign'])->name('leads.assign');
+
+        // Clientes recurrentes (los marca una persona después de atenderlos)
+        Route::get('/clientes', [\App\Http\Controllers\ClientController::class, 'index'])->name('clients.index');
+        Route::get('/clientes/{contact}', [\App\Http\Controllers\ClientController::class, 'show'])->name('clients.show');
+    });
+
+    // Guardar / editar / quitar cliente: desde Leads o desde Conversaciones
+    Route::middleware('module:leads,conversations')->group(function () {
+        Route::post('/contactos/{contact}/cliente', [\App\Http\Controllers\ClientController::class, 'store'])->name('clients.store');
+        Route::delete('/contactos/{contact}/cliente', [\App\Http\Controllers\ClientController::class, 'destroy'])->name('clients.destroy');
     });
 
     Route::middleware('module:conversations')->group(function () {
@@ -120,6 +130,13 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('/configuracion-modelos', [SettingsController::class, 'models'])->name('settings.models');
         Route::get('/configuracion', [SettingsController::class, 'index'])->name('settings.index');
         Route::post('/configuracion/{section}', [SettingsController::class, 'update'])->name('settings.update');
+
+        // Números personales: el bot no los atiende (solo administradores)
+        Route::get('/numeros-personales', [\App\Http\Controllers\PersonalNumberController::class, 'index'])->name('personal.index');
+        Route::post('/numeros-personales', [\App\Http\Controllers\PersonalNumberController::class, 'store'])->name('personal.store');
+        Route::put('/numeros-personales/{contact}', [\App\Http\Controllers\PersonalNumberController::class, 'update'])->name('personal.update');
+        Route::delete('/numeros-personales/{contact}', [\App\Http\Controllers\PersonalNumberController::class, 'destroy'])->name('personal.destroy');
+        Route::post('/conversaciones/{conversation}/personal', [\App\Http\Controllers\PersonalNumberController::class, 'fromConversation'])->name('personal.conversation');
     });
 
     Route::middleware('module:simulator')->group(function () {

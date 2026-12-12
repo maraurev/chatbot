@@ -4,21 +4,22 @@ import ChatThread from '../../components/Chat';
 import ConversationList from '../../components/ConversationList';
 import Icon from '../../components/Icon';
 import { StatusChip } from '../../components/lead';
+import { ClientCard, ClientChip, ClientWarning } from '../../components/client';
 import { MicButton, RecorderBar, useVoiceRecorder } from '../../components/VoiceRecorder';
 import { Button, Card, Chip } from '../../components/ui';
 import { Page } from '../../components/ui';
 import { route } from '../../lib/route';
 
-export default function ConversationShow({ conversation: c, messages, list, lead, sellers, accept, maxMb }) {
+export default function ConversationShow({ conversation: c, messages, list, lead, sellers, accept, maxMb, contact, ratings }) {
     const { auth } = usePage().props;
-    usePoll(3000, { only: ['conversation', 'messages', 'list', 'lead'] });
+    usePoll(3000, { only: ['conversation', 'messages', 'list', 'lead', 'contact'] });
     const [assignTo, setAssignTo] = useState(c.assigneeId ?? '');
     useEffect(() => setAssignTo(c.assigneeId ?? ''), [c.assigneeId]);
 
     const post = (name, data = {}) => router.post(route(name, c.id), data, { preserveScroll: true, preserveState: true });
 
     return (
-        <Page title={c.name} back={route('conversations.index')} wide>
+        <Page title={c.name} back={route('conversations.index', c.personal ? { filtro: 'personales' } : {})} wide>
             <Head title={c.name} />
             <div className="grid lg:grid-cols-[300px_1fr] min-[1500px]:grid-cols-[320px_1fr_300px] gap-6 items-start">
                 <Card className="overflow-hidden hidden lg:block lg:sticky lg:top-24 max-h-[calc(100dvh-8rem)] overflow-y-auto scroll-thin">
@@ -31,24 +32,42 @@ export default function ConversationShow({ conversation: c, messages, list, lead
                             <div className="font-semibold truncate">{c.phone}</div>
                             <div className="flex flex-wrap gap-1 mt-1">
                                 <Chip className="py-0!">{c.lineLabel}</Chip>
-                                {c.assignee ? <Chip tone="brand" className="py-0!">{c.assignee}</Chip> : <Chip tone="pool" className="py-0!">En la bolsa</Chip>}
-                                <Chip tone={c.botActive ? 'brand' : 'bg-chat-agent text-ink'} className="py-0!">{c.botActive ? 'Responde el bot' : 'Atiende una persona'}</Chip>
+                                {c.personal ? (
+                                    <Chip tone="bg-violet-100 text-violet-800 dark:bg-violet-400/15 dark:text-violet-300" className="py-0!"><Icon name="bell-off" className="w-3 h-3" />Personal{c.personalNote ? ` · ${c.personalNote}` : ''}</Chip>
+                                ) : (
+                                    <>
+                                        <ClientChip client={c.client} className="py-0!" />
+                                        {c.assignee ? <Chip tone="brand" className="py-0!">{c.assignee}</Chip> : <Chip tone="pool" className="py-0!">En la bolsa</Chip>}
+                                        <Chip tone={c.botActive ? 'brand' : 'bg-chat-agent text-ink'} className="py-0!">{c.botActive ? 'Responde el bot' : 'Atiende una persona'}</Chip>
+                                    </>
+                                )}
                             </div>
                         </div>
-                        {c.inPool && <Button variant="pool" size="sm" onClick={() => post('conversations.take')}>Tomar</Button>}
-                        {c.canManage && (
+                        {c.personal && auth.isAdmin && (
+                            <Button variant="quiet" size="sm" onClick={() => post('personal.conversation', { undo: 1 })} title="El bot vuelve a atender este número">Atender con el bot</Button>
+                        )}
+                        {!c.personal && c.inPool && <Button variant="pool" size="sm" onClick={() => post('conversations.take')}>Tomar</Button>}
+                        {!c.personal && c.canManage && (
                             <Button variant="quiet" size="sm" onClick={() => post('conversations.toggle')} title={c.botActive ? 'El bot deja de responder y atiendes tú' : 'El bot vuelve a responder'}>
                                 <Icon name={c.botActive ? 'pause' : 'play'} className="w-4 h-4" />{c.botActive ? 'Pausar bot' : 'Reactivar bot'}
                             </Button>
                         )}
                     </div>
 
+                    {c.personal && <p className="px-4 sm:px-5 py-2 text-sm border-b border-line bg-raised text-muted">Número personal: el bot no responde, no se crean leads y los mensajes se borran solos después de unos días.</p>}
+                    <ClientWarning contact={contact} className="mx-3 mt-3" />
                     <ChatThread messages={messages} className="h-[calc(100dvh-20rem)] min-h-[320px]" />
                     <Composer c={c} accept={accept} maxMb={maxMb} isAdmin={auth.isAdmin} />
                 </Card>
 
                 <aside className="space-y-6 lg:col-start-2 min-[1500px]:col-start-auto min-[1500px]:sticky min-[1500px]:top-24 grid sm:grid-cols-2 min-[1500px]:grid-cols-1 gap-6 space-y-0! items-start">
-                    {auth.isAdmin && (
+                    {!c.personal && (
+                        <Card className="p-4 sm:p-5">
+                            <ClientCard contact={contact} ratings={ratings} suggestedName={lead?.name} isAdmin={auth.isAdmin} conversationId={c.id} />
+                        </Card>
+                    )}
+
+                    {auth.isAdmin && !c.personal && (
                         <Card className="p-4 sm:p-5 space-y-2">
                             <h2 className="font-bold">Asesor</h2>
                             <select value={assignTo} onChange={(e) => setAssignTo(e.target.value)} className="w-full" aria-label="Asignar a">
@@ -60,7 +79,7 @@ export default function ConversationShow({ conversation: c, messages, list, lead
                         </Card>
                     )}
 
-                    <Card className="p-4 sm:p-5 text-sm">
+                    {!c.personal && <Card className="p-4 sm:p-5 text-sm">
                         <h2 className="font-bold mb-3">Lead</h2>
                         {lead ? (
                             <div className="space-y-2">
@@ -76,7 +95,7 @@ export default function ConversationShow({ conversation: c, messages, list, lead
                         ) : (
                             <p className="text-muted">El bot aún no registró un lead para este cliente en esta línea.</p>
                         )}
-                    </Card>
+                    </Card>}
                 </aside>
             </div>
         </Page>

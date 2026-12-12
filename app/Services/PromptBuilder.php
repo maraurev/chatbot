@@ -21,6 +21,9 @@ class PromptBuilder
     /** Archivos generales (sin ítem) que se listan; los de cada ítem aparecen al buscarlo. */
     public const GENERAL_FILES = 15;
 
+    /** Pedidos anteriores que se le muestran a la IA de un cliente recurrente. */
+    public const CLIENT_HISTORY = 5;
+
     public function __construct(private CatalogSearch $catalog) {}
 
     /**
@@ -117,6 +120,10 @@ Archivos generales:
 
         $p[] = 'Fecha actual: ' . now()->locale('es')->isoFormat('dddd D [de] MMMM [de] YYYY, HH:mm') . '. Úsala para interpretar fechas como "mañana" o "el próximo sábado".';
 
+        if ($contact->is_client) {
+            $p[] = $this->clientSection($contact, $lead, $company);
+        }
+
         if ($lead) {
             $known = array_filter(array_merge(
                 ['nombre' => $lead->name, 'interes' => $lead->interest],
@@ -126,11 +133,47 @@ Archivos generales:
                 $p[] = "DATOS QUE YA TIENES DE ESTE CLIENTE (no los vuelvas a pedir):\n" .
                     collect($known)->map(fn ($v, $k) => "- {$k}: {$v}")->implode("\n");
             }
-        } elseif ($contact->name) {
+        } elseif ($contact->name && ! $contact->is_client) {
             $p[] = "El nombre de perfil de WhatsApp del cliente es \"{$contact->name}\" (confírmalo si lo necesitas).";
         }
 
         return implode("\n\n", $p);
+    }
+
+    /**
+     * Cliente que vuelve: lo justo para reconocerlo (nombre, desde cuándo, pedidos anteriores y datos conocidos).
+     * La calificación y las notas internas del equipo NUNCA van a la IA: el bot trata bien a todos.
+     */
+    private function clientSection(Contact $contact, ?Lead $lead, string $company): string
+    {
+        $previous = $contact->leads()->when($lead, fn ($q) => $q->where('id', '!=', $lead->id))
+            ->latest('id')->limit(self::CLIENT_HISTORY)->get();
+        $name = $contact->name ?: $previous->firstWhere('name')?->name;
+
+        $lines = $previous->map(function (Lead $l) {
+            $what = $l->interest ?: ($l->summary ? \Illuminate\Support\Str::limit($l->summary, 120) : 'consulta');
+            $done = $l->status === 'ganado' ? ' (concretado)' : '';
+
+            return '- ' . $l->created_at->locale('es')->isoFormat('MMM YYYY') . ": {$what}{$done}";
+        });
+
+        // Datos de sus pedidos anteriores (lo más reciente gana)
+        $data = [];
+        foreach ($previous->reverse() as $l) {
+            $data = array_merge($data, array_filter((array) $l->data, fn ($v) => $v !== null && $v !== ''));
+        }
+
+        $since = $contact->client_since?->locale('es')->isoFormat('MMMM [de] YYYY');
+        $txt = 'CLIENTE RECURRENTE: ' . ($name ? "*{$name}*" : 'esta persona') . " ya es cliente de {$company}" . ($since ? " desde {$since}" : '') . '.'
+            . "\nSalúdalo por su nombre con calidez, como a alguien conocido, y agradécele que vuelva a escribir. No le vuelvas a pedir datos que ya tienes; si algo pudo cambiar (dirección, obra, cantidad), confírmalo en lugar de preguntarlo desde cero. Menciona sus pedidos anteriores solo si viene al caso.";
+        if ($lines->isNotEmpty()) {
+            $txt .= "\nPedidos anteriores:\n" . $lines->implode("\n");
+        }
+        if ($data) {
+            $txt .= "\nDatos de pedidos anteriores (confírmalos si aplican al nuevo pedido):\n" . collect($data)->take(12)->map(fn ($v, $k) => "- {$k}: {$v}")->implode("\n");
+        }
+
+        return $txt;
     }
 
     private function catalogSection(BotProfile $profile): string

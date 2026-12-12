@@ -25,7 +25,7 @@ class DashboardController extends Controller
             'bolsa' => $leads()->whereNull('assigned_user_id')->whereIn('status', ['nuevo', 'en_proceso', 'requiere_atencion'])->count(),
             'atencion' => $leads()->where('status', 'requiere_atencion')->count(),
             'ganados' => $leads()->where('status', 'ganado')->count(),
-            'conversaciones' => Conversation::visibleTo($user)->count(),
+            'conversaciones' => Conversation::visibleTo($user)->business()->count(),
         ];
 
         $porEstado = $leads()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');

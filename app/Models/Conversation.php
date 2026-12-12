@@ -9,10 +9,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Conversation extends Model
 {
-    protected $fillable = ['contact_id', 'whatsapp_line_id', 'assigned_user_id', 'bot_active', 'last_message_at', 'last_inbound_at', 'summary', 'summary_until_id'];
+    protected $fillable = ['contact_id', 'whatsapp_line_id', 'assigned_user_id', 'bot_active', 'last_message_at', 'last_inbound_at', 'summary', 'summary_until_id', 'is_personal'];
 
     protected $casts = [
         'bot_active' => 'boolean',
+        'is_personal' => 'boolean',
         'last_message_at' => 'datetime',
         'last_inbound_at' => 'datetime',
     ];
@@ -56,21 +57,31 @@ class Conversation extends Model
         return $this->assigned_user_id === null;
     }
 
-    /** Admin: todo. Vendedor: lo suyo + la bolsa de sus líneas. */
+    /** Admin: todo. Vendedor: lo suyo + la bolsa de sus líneas (nunca las personales). */
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {
         if ($user->isAdmin()) {
             return $query;
         }
 
-        return $query->where(function ($q) use ($user) {
+        return $query->where('is_personal', false)->where(function ($q) use ($user) {
             $q->where('assigned_user_id', $user->id)
                 ->orWhere(fn ($p) => $p->whereNull('assigned_user_id')->whereIn('whatsapp_line_id', $user->lineIds()));
         });
     }
 
+    /** Conversaciones de clientes/prospectos: sin las de familiares y conocidos. */
+    public function scopeBusiness(Builder $query): Builder
+    {
+        return $query->where('is_personal', false);
+    }
+
     public function canBeSeenBy(User $user): bool
     {
+        if ($this->is_personal && ! $user->isAdmin()) {
+            return false;
+        }
+
         return $user->isAdmin()
             || (int) $this->assigned_user_id === (int) $user->id
             || ($this->assigned_user_id === null && in_array((int) $this->whatsapp_line_id, $user->lineIds(), true));

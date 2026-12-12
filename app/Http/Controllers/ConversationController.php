@@ -28,6 +28,9 @@ class ConversationController extends Controller
             ->when($request->filtro === 'mios', fn ($q) => $q->where('assigned_user_id', $user->id))
             ->when($request->filtro === 'bolsa', fn ($q) => $q->whereNull('assigned_user_id'))
             ->when($request->filtro === 'humano', fn ($q) => $q->where('bot_active', false))
+            ->when($request->filtro === 'clientes', fn ($q) => $q->whereHas('contact', fn ($c) => $c->where('is_client', true)))
+            // Las personales (familiares, conocidos) van en su propia bandeja
+            ->where('is_personal', $user->isAdmin() && $request->filtro === 'personales')
             ->orderByDesc('last_message_at')
             ->paginate(25)->withQueryString();
 
@@ -38,6 +41,7 @@ class ConversationController extends Controller
             'lines' => ($user->isAdmin() ? WhatsAppLine::query() : WhatsAppLine::whereIn('id', $user->lineIds()))->orderBy('name')->get(['id', 'name']),
             'sellers' => $user->isAdmin() ? User::where('active', true)->orderBy('name')->get(['id', 'name']) : [],
             'filters' => $request->only(['q', 'linea', 'vendedor', 'filtro']),
+            'personalCount' => $user->isAdmin() ? Conversation::where('is_personal', true)->count() : 0,
         ]);
     }
 
@@ -48,7 +52,7 @@ class ConversationController extends Controller
         $conversation->load('contact', 'line', 'assignee', 'messages.user');
 
         $list = Conversation::with(['contact', 'line', 'assignee', 'messages' => fn ($q) => $q->reorder()->latest('id')->limit(1)])
-            ->visibleTo($request->user())
+            ->visibleTo($request->user())->where('is_personal', $conversation->is_personal)
             ->orderByDesc('last_message_at')->limit(40)->get();
 
         $user = $request->user();
@@ -64,6 +68,8 @@ class ConversationController extends Controller
                 'canManage' => $this->canManage($user, $c),
             ],
             'messages' => $c->messages->map(fn ($m) => Present::message($m)),
+            'contact' => Present::client($c->contact) + ['requests' => $c->contact->leads()->count()],
+            'ratings' => Present::ratings(),
             'list' => $list->map(fn ($x) => Present::conversationItem($x)),
             'lead' => $lead ? [
                 'id' => $lead->id, 'status' => $lead->status, 'name' => $lead->name, 'interest' => $lead->interest,

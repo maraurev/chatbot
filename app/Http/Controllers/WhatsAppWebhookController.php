@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Jobs\ProcessIncomingMessage;
+use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Setting;
 use App\Models\WhatsAppLine;
@@ -43,6 +44,11 @@ class WhatsAppWebhookController extends Controller
             $line = WhatsAppLine::where('phone_number_id', $in['phone_number_id'])->where('active', true)->first();
             if (! $line) {
                 Log::warning('Mensaje para un número no registrado como línea activa: ' . ($in['phone_number_id'] ?? 'sin id'));
+                continue;
+            }
+
+            // Números personales en modo "ignorar": no se guarda nada
+            if (Contact::where('phone', $in['from'])->first()?->personalModeFor($line->id) === 'ignorar') {
                 continue;
             }
 

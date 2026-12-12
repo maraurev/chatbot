@@ -72,6 +72,16 @@ En Conversaciones (y en el Simulador), con la caja de texto vacía aparece el bo
 - Servidor: `apt-get install -y ffmpeg` (ya incluido en `root-setup.sh` y `provision.sh`). Windows/XAMPP: `winget install Gyan.FFmpeg` y, si no queda en el PATH, `FFMPEG_PATH=C:\ruta\ffmpeg.exe` en `.env`.
 - Sin ffmpeg, los audios de Firefox o iPhone se envían igual; los de Chrome (WebM) muestran un aviso pidiendo instalarlo.
 
+## Clientes y números personales
+
+Cada contacto es de uno de tres tipos:
+
+- **Desconocido:** el bot lo atiende normal.
+- **Cliente:** una persona del equipo lo marca con «Guardar como cliente» (en la conversación o en el lead), con calificación (bueno / regular / no recomendable) y notas. Cuando vuelve a escribir, el bot lo saluda por su nombre, conoce sus pedidos anteriores y no le vuelve a pedir datos; si escribe a otra línea, va directo al asesor que lo atendió. **La calificación y las notas nunca van a la IA**: solo el asesor ve el aviso. Historial en *Clientes*.
+- **Personal:** familiares y conocidos (*Números personales*, solo administradores, o «Es un familiar o conocido» en la conversación). *Silenciar*: el mensaje llega a Conversaciones › Personales, sin IA, sin lead, sin bolsa. *Ignorar*: no se guarda nada.
+
+**Limpieza automática** (`php artisan app:limpiar`, cada día a las 04:10 con el cron de `schedule:run`; plazos en Configuración › Limpieza, 0 = nunca): archivos de no clientes a los 90 días, conversaciones de no clientes sin movimiento a los 180 días (los leads se conservan), conversaciones personales a los 7 días. Los clientes nunca se borran. `--dry-run` solo cuenta.
+
 ## Multiempresa (un código, una base por empresa, un subdominio por empresa)
 - Se activa con `TENANCY_ENABLED=true` y `CENTRAL_DOMAIN=andeanbot.tech`. Sin eso, el sistema funciona como una sola empresa (así corren los tests y la instalación local).
 - **Dominio principal** (`andeanbot.tech/admin`): panel de AndeanBot para crear y suspender empresas y ver su consumo de IA. Se entra con `php artisan platform:admin tu@correo.com`.

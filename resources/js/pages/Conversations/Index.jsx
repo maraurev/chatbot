@@ -5,7 +5,7 @@ import Icon from '../../components/Icon';
 import { Card, Page, Pagination } from '../../components/ui';
 import { clean, route } from '../../lib/route';
 
-export default function ConversationsIndex({ conversations, lines, sellers, filters }) {
+export default function ConversationsIndex({ conversations, lines, sellers, filters, personalCount }) {
     const { auth } = usePage().props;
     usePoll(6000, { only: ['conversations'] });
     const [q, setQ] = useState(filters.q ?? '');
@@ -30,6 +30,8 @@ export default function ConversationsIndex({ conversations, lines, sellers, filt
                             <option value="mios">Mías</option>
                             <option value="bolsa">En la bolsa</option>
                             <option value="humano">Bot pausado</option>
+                            <option value="clientes">Clientes</option>
+                            {auth.isAdmin && <option value="personales">Personales{personalCount ? ` (${personalCount})` : ''}</option>}
                         </select>
                         {lines.length > 1 && (
                             <select value={filters.linea ?? ''} onChange={(e) => go({ linea: e.target.value, page: undefined })} aria-label="Línea">
@@ -44,6 +46,7 @@ export default function ConversationsIndex({ conversations, lines, sellers, filt
                             </select>
                         )}
                     </div>
+                    {filters.filtro === 'personales' && <p className="px-4 py-2 text-xs text-muted border-b border-line bg-raised">Familiares y conocidos: el bot no los atiende. Administra la lista en Números personales.</p>}
                     <ConversationList items={conversations.data} />
                     <div className="border-t border-line"><Pagination meta={conversations} /></div>
                 </Card>

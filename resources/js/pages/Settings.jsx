@@ -11,6 +11,7 @@ const TABS = [
     { value: 'bot', label: 'Bot' },
     { value: 'ia', label: 'Inteligencia artificial' },
     { value: 'whatsapp', label: 'WhatsApp (app de Meta)' },
+    { value: 'limpieza', label: 'Limpieza' },
 ];
 
 export default function Settings({ values, secretsSet, webhookUrl, tab: initialTab }) {
@@ -26,11 +27,12 @@ export default function Settings({ values, secretsSet, webhookUrl, tab: initialT
             <div hidden={tab !== 'bot'}><Bot values={values} /></div>
             <div hidden={tab !== 'ia'}><Ai values={values} hasKey={secretsSet.ai_api_key} /></div>
             <div hidden={tab !== 'whatsapp'}><WhatsApp values={values} hasSecret={secretsSet.wa_app_secret} webhookUrl={webhookUrl} /></div>
+            <div hidden={tab !== 'limpieza'}><Cleanup values={values} /></div>
         </Page>
     );
 }
 
-const SECTION_NAMES = { empresa: 'Empresa', bot: 'Bot', ia: 'Inteligencia artificial', whatsapp: 'WhatsApp' };
+const SECTION_NAMES = { empresa: 'Empresa', bot: 'Bot', ia: 'Inteligencia artificial', whatsapp: 'WhatsApp', limpieza: 'Limpieza' };
 
 function SectionForm({ section, form, children }) {
     const submit = (onSuccess) => form.post(route('settings.update', section), {
@@ -176,6 +178,39 @@ function WhatsApp({ values: v, hasSecret, webhookUrl }) {
             <Input form={form} name="wa_app_secret" type="password" autoComplete="new-password" label="App Secret (recomendado)" inputClassName="font-mono"
                    placeholder={hasSecret ? '•••••••• (guardado)' : 'Para validar que los webhooks vienen de Meta'} />
             {hasSecret && <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={form.data.clear_wa_app_secret} onChange={(e) => form.setData('clear_wa_app_secret', e.target.checked)} /> Borrar App Secret</label>}
+        </SectionForm>
+    );
+}
+
+function Cleanup({ values: v }) {
+    const form = useForm({
+        retention_media_days: String(v.retention_media_days ?? 90),
+        retention_chat_days: String(v.retention_chat_days ?? 180),
+        retention_personal_days: String(v.retention_personal_days ?? 7),
+    });
+    const rows = [
+        ['retention_media_days', 'Archivos de quien no es cliente', 'Audios, fotos y documentos. El mensaje queda, sin el archivo.'],
+        ['retention_chat_days', 'Conversaciones de quien no es cliente', 'Se borran si no hubo mensajes en ese tiempo. Los leads se conservan.'],
+        ['retention_personal_days', 'Conversaciones personales', 'Familiares y conocidos de la lista de números personales.'],
+    ];
+    return (
+        <SectionForm section="limpieza" form={form}>
+            <p className="text-sm text-muted">Cada madrugada se borra lo antiguo para que la base de datos y el disco no se llenen. <strong className="text-ink">Los clientes guardados nunca se borran.</strong> Escribe 0 para no borrar nunca.</p>
+            <div className="divide-y divide-line border-y border-line">
+                {rows.map(([key, label, hint]) => (
+                    <div key={key} className="flex flex-wrap items-center gap-3 py-3">
+                        <label htmlFor={key} className="flex-1 min-w-[220px]">
+                            <span className="font-medium block text-sm">{label}</span>
+                            <span className="hint block">{hint}</span>
+                            {form.errors[key] && <span className="text-xs text-danger block" role="alert">{form.errors[key]}</span>}
+                        </label>
+                        <span className="flex items-center gap-2 text-sm">
+                            <input id={key} type="number" min="0" max="3650" inputMode="numeric" value={form.data[key]} onChange={(e) => form.setData(key, e.target.value)} className="w-24 text-right tabular-nums" />
+                            días
+                        </span>
+                    </div>
+                ))}
+            </div>
         </SectionForm>
     );
 }

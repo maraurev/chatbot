@@ -43,8 +43,12 @@ class ProcessIncomingMessage implements ShouldQueue
         }
 
         // Descargar y entender (transcribir / describir) los archivos que envió el cliente
+        // (en conversaciones personales solo se descarga, sin gastar IA en transcribir)
         foreach ($conversation->messages()->where('direction', 'in')->whereNotNull('media_wa_id')->whereNull('media_path')->whereNull('media_error')->get() as $incoming) {
-            $media->processIncoming($incoming, $conversation->line);
+            $media->processIncoming($incoming, $conversation->line, ! $conversation->is_personal);
+        }
+        if ($conversation->is_personal) {
+            return;
         }
 
         $reply = $bot->reply($conversation);
