@@ -36,9 +36,19 @@ class LeadController extends Controller
             : WhatsAppLine::whereIn('id', $user->lineIds())->orderBy('name')->get();
     }
 
-    private function filtered(Request $request, ?BotProfile $profile)
+    /** Estados elegidos con los botones (status=ganado,reclamo). */
+    private function statusesFrom(Request $request): array
+    {
+        return array_values(array_intersect(
+            array_filter(explode(',', (string) $request->query('status'))),
+            array_keys(Lead::STATUSES)
+        ));
+    }
+
+    private function filtered(Request $request, ?BotProfile $profile, bool $withStatus = true)
     {
         $user = $request->user();
+        $statuses = $withStatus ? $this->statusesFrom($request) : [];
 
         return Lead::with(['contact', 'line', 'assignee', 'profile'])
             ->visibleTo($user)
@@ -47,7 +57,7 @@ class LeadController extends Controller
             ->when($request->vista === 'bolsa', fn ($q) => $q->whereNull('assigned_user_id'))
             ->when($request->linea, fn ($q, $l) => $q->where('whatsapp_line_id', $l))
             ->when($user->isAdmin() && $request->vendedor, fn ($q) => $q->where('assigned_user_id', $request->vendedor))
-            ->when($request->status, fn ($q, $s) => $q->where('status', $s))
+            ->when($statuses, fn ($q) => $q->whereIn('status', $statuses))
             ->when($request->q, function ($q, $term) {
                 $q->where(function ($w) use ($term) {
                     $w->where('name', 'like', "%{$term}%")
@@ -83,6 +93,9 @@ class LeadController extends Controller
             ->when($profile, fn ($q) => $q->where('bot_profile_id', $profile->id))->count();
 
         $leads = $this->filtered($request, $profile)->paginate(20)->withQueryString();
+        // Cuántos hay de cada estado con los demás filtros (para los botones de estado)
+        $statusCounts = $this->filtered($request, $profile, false)->reorder()->getQuery()
+            ->select('status')->selectRaw('count(*) as n')->groupBy('status')->pluck('n', 'status');
         $leads->getCollection()->transform(fn ($l) => Present::lead($l));
 
         return Inertia::render('Leads/Index', [
@@ -95,6 +108,7 @@ class LeadController extends Controller
             'lines' => $this->linesFor($user)->map->only('id', 'name'),
             'sellers' => $user->isAdmin() ? User::where('active', true)->orderBy('name')->get(['id', 'name']) : [],
             'filters' => $request->only(['vista', 'q', 'linea', 'vendedor', 'status', 'desde', 'hasta']),
+            'statusCounts' => $statusCounts,
         ]);
     }
 
