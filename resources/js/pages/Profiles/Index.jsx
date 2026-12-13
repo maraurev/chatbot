@@ -1,7 +1,7 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Icon from '../../components/Icon';
-import { Button, Card, Empty, Input, Modal, Page } from '../../components/ui';
+import { Button, Card, cx, Empty, Input, Modal, Page } from '../../components/ui';
 import { route } from '../../lib/route';
 
 export function SourceOptions({ sources, blank }) {
@@ -87,9 +87,9 @@ export default function ProfilesIndex({ profiles, sources, templates }) {
                     <form onSubmit={(e) => { e.preventDefault(); imp.post(route('templates.import'), { preserveScroll: true, forceFormData: true, onSuccess: () => imp.reset() }); }} className="space-y-3 flex flex-col h-full">
                         <div className="font-semibold">Importar plantilla</div>
                         <p className="text-xs text-muted">Archivo <code>.json</code> exportado desde este sistema.</p>
-                        <input type="file" accept=".json,application/json" required onChange={(e) => imp.setData('file', e.target.files[0] ?? null)} className="text-xs" />
+                        <FilePicker file={imp.data.file} onChange={(f) => imp.setData('file', f)} accept=".json,application/json" />
                         {imp.errors.file && <p className="text-xs text-danger">{imp.errors.file}</p>}
-                        <Button type="submit" variant="quiet" className="mt-auto" loading={imp.processing}>Importar</Button>
+                        <Button type="submit" variant="quiet" className="mt-auto" loading={imp.processing} disabled={!imp.data.file}>Importar</Button>
                     </form>
                 </Card>
             </div>
@@ -180,5 +180,24 @@ function DeleteProfileModal({ profile, profiles, onClose }) {
                 )}
             </div>
         </Modal>
+    );
+}
+
+/**
+ * Selector de archivo propio: botón + arrastrar y soltar. Más confiable que el selector nativo,
+ * que en algunos navegadores (o con ciertas extensiones) no abre la ventana al hacer clic.
+ */
+function FilePicker({ file, onChange, accept }) {
+    const ref = useRef(null);
+    const [over, setOver] = useState(false);
+    const pick = (f) => { if (f) onChange(f); };
+    return (
+        <div onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+             onDrop={(e) => { e.preventDefault(); setOver(false); pick(e.dataTransfer.files?.[0]); }}
+             className={cx('rounded-control border border-dashed px-3 py-3 text-center transition-colors', over ? 'border-brand bg-brand-soft' : 'border-line')}>
+            <input ref={ref} type="file" accept={accept} className="sr-only" tabIndex={-1} onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
+            <Button variant="quiet" size="sm" onClick={() => ref.current?.click()}><Icon name="upload" className="w-4 h-4" />Elegir archivo</Button>
+            <p className="text-xs text-muted mt-1.5 truncate">{file ? file.name : 'o arrástralo aquí'}</p>
+        </div>
     );
 }
