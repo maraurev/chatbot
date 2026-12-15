@@ -104,7 +104,7 @@ class ReactivarBotTest extends TestCase
     {
         $postventa = BotProfile::create(['name' => 'Postventa', 'instructions' => 'Postventa']);
         $line2 = WhatsAppLine::create(['name' => 'Ventas 2', 'phone_number_id' => '2002', 'access_token' => 't', 'active' => true, 'bot_active' => true, 'bot_profile_id' => $this->line->bot_profile_id, 'returning_profile_id' => $postventa->id]);
-        $this->conv->contact->update(['is_client' => true]);
+        $this->markAs($this->conv->contact);
 
         $c = app(ChatbotService::class)->conversationFor('51921165772', 'Marco', $line2);
         $this->assertSame($postventa->id, $c->bot_profile_id);
@@ -148,7 +148,7 @@ class ReactivarBotTest extends TestCase
         $this->actingAs($this->admin)->post("/conversaciones/{$this->conv->id}/bot", ['outcome' => 'reclamo']);
         $this->assertSame(['ganado', 'reclamo'], Lead::orderBy('id')->pluck('status')->all(), 'El lead anterior no se toca; el reclamo queda como atención nueva');
 
-        $this->conv->contact->update(['is_client' => true]);
+        $this->markAs($this->conv->contact);
         $this->actingAs($this->admin)->get('/clientes')->assertInertia(fn (Assert $p) => $p
             ->where('stats.attentions.0.count', 1)
             ->where('stats.attentions.2.value', 'reclamo')

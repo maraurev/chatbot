@@ -5,31 +5,37 @@ namespace App\Services;
 use App\Models\AiUsage;
 use App\Models\ClientField;
 use App\Models\Contact;
+use App\Models\ContactMembership;
+use App\Models\ContactType;
 use App\Models\Message;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /**
- * Ficha del cliente: llena, valida y entrega los datos de las columnas que define el administrador.
+ * Ficha de un contacto en una pestaña (Clientes, Proveedores…): llena, valida y entrega los datos
+ * de las columnas de esa pestaña. Cada pestaña tiene sus propias columnas y datos.
  * Orden de confianza: manual (lo escribió una persona; nunca se sobrescribe) > ia > lead > chat.
  */
 class ClientProfile
 {
-    private ?Collection $fields = null;
+    /** @var array<int, Collection> columnas por pestaña */
+    private array $fields = [];
 
     public function __construct(private AiClient $ai) {}
 
-    public function fields(): Collection
+    public function fields(?int $typeId = null): Collection
     {
-        return $this->fields ??= ClientField::ordered();
+        $typeId ??= ContactType::clients()->id;
+
+        return $this->fields[$typeId] ??= ClientField::ordered($typeId);
     }
 
-    /** {clave: {value, src}} solo con las columnas que existen. */
-    public function values(Contact $contact): array
+    /** {clave: {value, src}} solo con las columnas que existen en su pestaña. */
+    public function values(ContactMembership $m): array
     {
-        $data = (array) $contact->client_data;
+        $data = (array) $m->data;
         $out = [];
-        foreach ($this->fields() as $f) {
+        foreach ($this->fields($m->contact_type_id) as $f) {
             $out[$f->key] = isset($data[$f->key]['v']) && $data[$f->key]['v'] !== '' ? ['value' => $data[$f->key]['v'], 'src' => $data[$f->key]['src'] ?? 'manual'] : null;
         }
 
@@ -59,9 +65,9 @@ class ClientProfile
      * Guarda un valor. Lo manual siempre gana; lo detectado nunca pisa lo manual.
      * Devuelve true si cambió algo.
      */
-    public function set(Contact $contact, ClientField $f, mixed $value, string $src): bool
+    public function set(ContactMembership $m, ClientField $f, mixed $value, string $src): bool
     {
-        $data = (array) $contact->client_data;
+        $data = (array) $m->data;
         $current = $data[$f->key] ?? null;
         if ($src !== 'manual' && ($current['src'] ?? null) === 'manual' && ($current['v'] ?? '') !== '') {
             return false;
@@ -70,7 +76,7 @@ class ClientProfile
         if ($norm === null) {
             if ($src === 'manual' && $current) {
                 unset($data[$f->key]); // la persona lo borró
-                $contact->client_data = $data;
+                $m->data = $data;
 
                 return true;
             }
@@ -81,7 +87,7 @@ class ClientProfile
             return false;
         }
         $data[$f->key] = ['v' => $norm, 'src' => $src];
-        $contact->client_data = $data;
+        $m->data = $data;
 
         return true;
     }
@@ -90,14 +96,15 @@ class ClientProfile
      * Llenado automático y gratis (sin IA): primero de los datos de sus leads, después de los
      * mensajes del cliente por patrón (correo, RUC/DNI, teléfono). No toca lo que editó una persona.
      */
-    public function autofill(Contact $contact): int
+    public function autofill(ContactMembership $m): int
     {
+        $contact = $m->contact;
         $changed = 0;
         $leads = $contact->leads()->latest('id')->get(['id', 'data']);
         $texts = null;
 
-        foreach ($this->fields() as $f) {
-            $current = $contact->client_data[$f->key] ?? null;
+        foreach ($this->fields($m->contact_type_id) as $f) {
+            $current = $m->data[$f->key] ?? null;
             if (($current['src'] ?? null) === 'manual' || ($current['src'] ?? null) === 'ia') {
                 continue;
             }
@@ -110,15 +117,21 @@ class ClientProfile
                 $found = $this->fromChat($f, $texts);
                 $src = 'chat';
             }
-            if ($found !== null && $this->set($contact, $f, $found, $src)) {
+            if ($found !== null && $this->set($m, $f, $found, $src)) {
                 $changed++;
             }
         }
         if ($changed) {
-            $contact->save();
+            $m->save();
         }
 
         return $changed;
+    }
+
+    /** Completa sus fichas en todas las pestañas donde está. */
+    public function autofillContact(Contact $contact): int
+    {
+        return $contact->memberships()->with('contact')->get()->sum(fn ($m) => $this->autofill($m));
     }
 
     private function fromLeads(ClientField $f, Collection $leads): ?string
@@ -173,9 +186,10 @@ class ClientProfile
      * Botón "Detectar con IA": la IA lee la conversación y propone las columnas que siguen vacías.
      * Devuelve cuántas llenó. Nunca toca lo que editó una persona.
      */
-    public function detectWithAi(Contact $contact): int
+    public function detectWithAi(ContactMembership $m): int
     {
-        $empty = $this->fields()->filter(fn ($f) => empty($contact->client_data[$f->key]['v'] ?? null));
+        $contact = $m->contact;
+        $empty = $this->fields($m->contact_type_id)->filter(fn ($f) => empty($m->data[$f->key]['v'] ?? null));
         if ($empty->isEmpty()) {
             return 0;
         }
@@ -202,22 +216,48 @@ class ClientProfile
         $json = json_decode(trim(preg_replace('/^```(json)?|```$/m', '', (string) ($answer['content'] ?? ''))), true);
         $filled = 0;
         foreach ($empty as $f) {
-            if (is_array($json) && isset($json[$f->key]) && is_scalar($json[$f->key]) && $this->set($contact, $f, $json[$f->key], 'ia')) {
+            if (is_array($json) && isset($json[$f->key]) && is_scalar($json[$f->key]) && $this->set($m, $f, $json[$f->key], 'ia')) {
                 $filled++;
             }
         }
         if ($filled) {
-            $contact->save();
+            $m->save();
         }
 
         return $filled;
     }
 
-    /** Líneas para el bot: solo columnas que el bot puede ver y que tienen valor. */
+    /** Líneas para el bot (ficha de Clientes): solo columnas que el bot puede ver y que tienen valor. */
     public function forBot(Contact $contact): array
     {
-        return $this->fields()->filter->visible_to_bot
-            ->map(fn ($f) => ($v = $contact->client_data[$f->key]['v'] ?? null) ? "- {$f->label}: {$v}" : null)
+        $m = $contact->clientMembership();
+        if (! $m) {
+            return [];
+        }
+
+        return $this->fields($m->contact_type_id)->filter->visible_to_bot
+            ->map(fn ($f) => ($v = $m->data[$f->key]['v'] ?? null) ? "- {$f->label}: {$v}" : null)
             ->filter()->values()->all();
+    }
+
+    /**
+     * Pasar un contacto de una pestaña a otra: se conservan los datos de las columnas que existen
+     * en las dos (misma clave o mismo nombre); el resto se descarta.
+     */
+    public function move(ContactMembership $m, ContactType $to): ContactMembership
+    {
+        $from = $this->fields($m->contact_type_id)->keyBy('key');
+        $targets = $this->fields($to->id);
+        $data = [];
+        foreach ((array) $m->data as $key => $entry) {
+            $label = mb_strtolower(trim((string) $from->get($key)?->label));
+            $target = $targets->first(fn ($f) => $f->key === $key || ($label !== '' && mb_strtolower(trim($f->label)) === $label));
+            if ($target && $this->normalize($target, $entry['v'] ?? null) !== null) {
+                $data[$target->key] = $entry;
+            }
+        }
+        $m->update(['contact_type_id' => $to->id, 'data' => $data ?: null]);
+
+        return $m->fresh();
     }
 }

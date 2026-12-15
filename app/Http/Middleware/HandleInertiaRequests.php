@@ -51,6 +51,8 @@ class HandleInertiaRequests extends Middleware
                     ->orWhere(fn ($p) => $p->whereNull('assigned_user_id')->whereIn('status', ['nuevo', 'en_proceso'])))->count()
                 : 0,
             'statuses' => fn () => \App\Support\Present::statuses(),
+            // Pestañas de Contactos (Clientes, Proveedores…) para "Guardar como…"
+            'contactTypes' => fn () => \App\Models\ContactType::ordered()->map(fn ($t) => ['id' => $t->id, 'name' => $t->name, 'singular' => $t->singular(), 'isSystem' => $t->is_system]),
             'flash' => fn () => $this->flash($request),
         ];
     }

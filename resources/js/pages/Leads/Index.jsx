@@ -2,7 +2,7 @@ import { Head, Link, router, usePage, usePoll } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import Icon from '../../components/Icon';
 import { StatusChip, StatusSelect, takeLead } from '../../components/lead';
-import { ClientChip } from '../../components/client';
+import { TagChips } from '../../components/client';
 import { Button, Card, cx, Empty, Page, Pagination, Segmented } from '../../components/ui';
 import { clean, route } from '../../lib/route';
 
@@ -121,7 +121,7 @@ export default function LeadsIndex({ leads, profiles, tab, fields, totalCount, p
                                     <td>
                                         <div className="font-semibold">{l.name || 'Sin nombre'}</div>
                                         <div className="text-xs text-muted">{l.phone}{l.test && <span className="text-violet-600 dark:text-violet-300"> prueba</span>}</div>
-                                        {l.client && <ClientChip client={l.client} className="mt-1 py-0!" />}
+                                        <TagChips tags={l.tags} className="mt-1" />
                                     </td>
                                     <td className="text-muted whitespace-nowrap">{l.line ?? '—'}</td>
                                     {tab !== 'todos' ? fields.map((fl) => <td key={fl.key} className="text-muted">{l.data[fl.key] ?? '—'}</td>) : <td className="text-muted">{l.profile ?? '—'}</td>}

@@ -14,7 +14,7 @@ const GROUPS = [
         ['dashboard', 'Inicio', 'home', null],
         ['leads.index', 'Leads', 'leads', 'leads'],
         ['conversations.index', 'Conversaciones', 'chats', 'conversations'],
-        ['clients.index', 'Clientes', 'star', 'leads'],
+        ['clients.index', 'Contactos', 'star', 'leads'],
     ]],
     ['Tu bot', [
         ['simulator.index', 'Simulador', 'flask', 'simulator'],

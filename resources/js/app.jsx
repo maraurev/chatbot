@@ -1,7 +1,7 @@
 import '../css/app.css';
 import { createInertiaApp, router } from '@inertiajs/react';
 import { toast } from './components/Toasts';
-import { setupRememberedFilters } from './lib/remember';
+import { restoreBeforeStart, setupRememberedFilters } from './lib/remember';
 import { createRoot } from 'react-dom/client';
 import AppLayout from './layouts/AppLayout';
 
@@ -34,7 +34,8 @@ router.on('networkError', (event) => {
     warn('No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.');
 });
 
-createInertiaApp({
+// Si la pantalla tenía filtros o pestaña guardados, ir directo a ellos (sin dibujar la vista vacía)
+if (!restoreBeforeStart()) createInertiaApp({
     title: (title) => (title ? `${title} · AndeanBot` : 'AndeanBot'),
     resolve: async (name) => {
         const load = pages[`./pages/${name}.jsx`];

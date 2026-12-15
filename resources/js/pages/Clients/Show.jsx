@@ -1,49 +1,66 @@
-import { Head, Link } from '@inertiajs/react';
-import { useState } from 'react';
-import { ClientChip, ClientModal, ClientWarning } from '../../components/client';
+import { Head, Link, router } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
+import { ClientWarning, RatingChip, SaveAsModal } from '../../components/client';
 import { ClientDataCard } from '../../components/ClientFields';
 import Icon from '../../components/Icon';
 import { StatusChip } from '../../components/lead';
-import { Button, Card, Chip, Empty, Page } from '../../components/ui';
+import { Button, Card, Chip, cx, Empty, Modal, Page } from '../../components/ui';
 import { route } from '../../lib/route';
 
-export default function ClientShow({ client, leads, conversations, stats, ratings, fields }) {
-    const [open, setOpen] = useState(false);
+/** Ficha del contacto: una sección por cada pestaña donde está (Cliente, Proveedor…), con su propia tabla. */
+export default function ContactShow({ client, sections, types, leads, conversations, stats, ratings }) {
+    const [editing, setEditing] = useState(null);
+    const [adding, setAdding] = useState(false);
+    const [moving, setMoving] = useState(null);
     const title = client.name || client.phone;
     const phone = client.phone.replace(/\D/g, '');
+    const back = sections[0] ? route('clients.index', { tipo: sections[0].typeId }) : route('clients.index');
+    const tag = (s) => ({ typeId: s.typeId, type: s.type, label: s.singular, rating: s.rating, notes: s.notes });
 
     return (
-        <Page title={title} back={route('clients.index')}
-              actions={<Button variant="quiet" onClick={() => setOpen(true)}><Icon name="edit" className="w-4 h-4" />Editar</Button>}>
+        <Page title={title} back={back}
+              actions={<Button variant="quiet" onClick={() => setAdding(true)}><Icon name="plus" className="w-4 h-4" />Agregar a otra pestaña</Button>}>
             <Head title={title} />
-            <div className="grid lg:grid-cols-[320px_1fr] gap-6 items-start">
-                <Card className="p-5 space-y-4 text-sm">
-                    <div>
-                        <div className="text-lg font-bold">{title}</div>
-                        <div className="text-muted">{client.phone}</div>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                        {client.rating ? <ClientChip client={{ rating: client.rating, tone: client.ratingTone }} /> : <Chip>Sin calificar</Chip>}
-                        <Chip>Desde {client.since}</Chip>
-                    </div>
-                    <dl className="grid grid-cols-3 gap-2 text-center">
-                        {[['Atenciones', stats.requests], ['Concretadas', stats.won], ['No concretadas', stats.lost], ['Reclamos', stats.complaints], ['Observaciones', stats.remarks]].map(([k, v]) => (
-                            <div key={k} className="rounded-control bg-raised py-2"><dd className="text-xl font-bold tabular-nums">{v}</dd><dt className="text-xs text-muted">{k}</dt></div>
-                        ))}
-                    </dl>
-                    <div className="border-t border-line pt-4"><ClientDataCard client={client} fields={fields} /></div>
-                    <div className="border-t border-line pt-4">
-                        <h2 className="font-semibold mb-1">Notas del equipo</h2>
-                        <p className="text-muted whitespace-pre-line">{client.notes || 'Sin notas.'}</p>
-                    </div>
-                    {client.markedBy && <p className="text-xs text-muted">Lo guardó como cliente {client.markedBy}.</p>}
-                    {client.channel === 'whatsapp' && <a target="_blank" rel="noopener" href={`https://wa.me/${phone}`} className="link inline-flex items-center gap-1">Abrir en WhatsApp <Icon name="external" className="w-3.5 h-3.5" /></a>}
-                </Card>
+            <div className="grid lg:grid-cols-[360px_1fr] gap-6 items-start">
+                <div className="space-y-4">
+                    <Card className="p-5 space-y-3 text-sm">
+                        <div>
+                            <div className="text-lg font-bold">{title}</div>
+                            <div className="text-muted">{client.phone}</div>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">{sections.map((s) => <Chip key={s.typeId} tone="brand">{s.singular}</Chip>)}</div>
+                        <dl className="grid grid-cols-3 gap-2 text-center">
+                            {[['Atenciones', stats.requests], ['Concretadas', stats.won], ['No concretadas', stats.lost], ['Reclamos', stats.complaints], ['Observaciones', stats.remarks]].map(([k, v]) => (
+                                <div key={k} className="rounded-control bg-raised py-2"><dd className="text-xl font-bold tabular-nums">{v}</dd><dt className="text-xs text-muted">{k}</dt></div>
+                            ))}
+                        </dl>
+                        {client.channel === 'whatsapp' && <a target="_blank" rel="noopener" href={`https://wa.me/${phone}`} className="link inline-flex items-center gap-1">Abrir en WhatsApp <Icon name="external" className="w-3.5 h-3.5" /></a>}
+                    </Card>
+
+                    {sections.map((s) => (
+                        <Card key={s.typeId} className="p-5 space-y-4 text-sm">
+                            <div className="flex items-center gap-2">
+                                <h2 className="font-bold flex-1"><Link href={route('clients.index', { tipo: s.typeId })} className="hover:underline">{s.type}</Link></h2>
+                                <Button variant="quiet" size="sm" onClick={() => setEditing(tag(s))} title="Calificación y notas"><Icon name="edit" className="w-3.5 h-3.5" /></Button>
+                                <Button variant="quiet" size="sm" onClick={() => setMoving(s)} title={`Mover a otra pestaña`}><Icon name="arrow-right" className="w-3.5 h-3.5" /></Button>
+                            </div>
+                            <div className="flex flex-wrap gap-1.5 items-center">
+                                <RatingChip rating={s.rating} tone={s.ratingTone} />
+                                <Chip>Desde {s.since}</Chip>
+                            </div>
+                            {s.notes && <p className="text-muted whitespace-pre-line">{s.notes}</p>}
+                            {s.markedBy && <p className="text-xs text-muted">Lo guardó {s.markedBy}.</p>}
+                            <div className="border-t border-line pt-4">
+                                <ClientDataCard contactId={client.id} typeId={s.typeId} data={s.data} fields={s.fields} title={`Ficha de ${s.singular.toLowerCase()}`} />
+                            </div>
+                        </Card>
+                    ))}
+                </div>
 
                 <div className="space-y-6">
                     <ClientWarning contact={client} />
                     <Card className="overflow-hidden">
-                        <h2 className="font-bold px-5 py-3 border-b border-line">Pedidos y requerimientos</h2>
+                        <h2 className="font-bold px-5 py-3 border-b border-line">Pedidos y atenciones</h2>
                         {leads.length === 0 ? <Empty title="Aún no tiene pedidos registrados" /> : (
                             <ol className="divide-y divide-line">
                                 {leads.map((l) => {
@@ -83,7 +100,42 @@ export default function ClientShow({ client, leads, conversations, stats, rating
                     )}
                 </div>
             </div>
-            <ClientModal open={open} onClose={() => setOpen(false)} contact={client} ratings={ratings} stay={false} />
+            <SaveAsModal open={!!editing} onClose={() => setEditing(null)} contact={client} ratings={ratings} editing={editing} stay={sections.length > 1} />
+            <SaveAsModal open={adding} onClose={() => setAdding(false)} contact={client} ratings={ratings} />
+            <MoveSection open={!!moving} onClose={() => setMoving(null)} section={moving} types={types} sections={sections} contactId={client.id} />
         </Page>
+    );
+}
+
+function MoveSection({ open, onClose, section, types, sections, contactId }) {
+    const [to, setTo] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    useEffect(() => { if (open) { setTo(''); setError(''); } }, [open]);
+    if (!section) return null;
+    const taken = sections.map((s) => s.typeId);
+    const options = types.filter((t) => !taken.includes(t.id));
+    const save = () => {
+        setBusy(true);
+        router.post(route('clients.move', contactId), { from: section.typeId, to }, { preserveScroll: true, onSuccess: onClose, onError: (e) => setError(e.to ?? Object.values(e)[0]), onFinish: () => setBusy(false) });
+    };
+    return (
+        <Modal open={open} onClose={onClose} title={`Mover de ${section.type}`} size="sm"
+               footer={<><Button variant="quiet" onClick={onClose}>Cancelar</Button><Button onClick={save} loading={busy} disabled={!to}>Mover</Button></>}>
+            <div className="space-y-3 text-sm">
+                <p>Saldrá de {section.type}. Los datos de las columnas que existen en las dos pestañas (mismo nombre) se conservan; los demás se descartan.</p>
+                {options.length === 0 ? <p className="text-muted">Ya está en todas las demás pestañas.</p> : (
+                    <div className="flex flex-wrap gap-2" role="radiogroup">
+                        {options.map((t) => (
+                            <button key={t.id} type="button" role="radio" aria-checked={String(to) === String(t.id)} onClick={() => setTo(t.id)}
+                                    className={cx('rounded-full px-3 py-1.5 text-sm font-medium border', String(to) === String(t.id) ? 'bg-brand text-brand-ink border-brand' : 'bg-surface border-line text-muted hover:text-ink')}>
+                                {t.name}
+                            </button>
+                        ))}
+                    </div>
+                )}
+                {error && <p className="text-danger" role="alert">{error}</p>}
+            </div>
+        </Modal>
     );
 }

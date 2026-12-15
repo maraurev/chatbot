@@ -32,10 +32,10 @@ export default function RemovalModal({ open, onClose, title, who, removal, url }
                     La conversación y los leads de <strong>{who}</strong> van juntos, así que se eliminará{parts.length > 1 ? 'n' : ''} <strong>{parts.join(' y ')}</strong>.
                     No se puede deshacer. Si vuelve a escribir, el bot lo atenderá desde cero.
                 </p>
-                {removal.isClient && (
+                {removal.lists?.length > 0 && (
                     <p className="flex gap-2 rounded-panel border border-danger/30 bg-danger-soft px-3 py-2">
                         <Icon name="star" className="w-4 h-4 mt-0.5 shrink-0 text-danger" />
-                        <span><strong>Está guardado como cliente:</strong> se quitará de la lista de clientes, junto con su calificación y notas.</span>
+                        <span><strong>Está guardado en {removal.lists.join(' y ')}:</strong> saldrá de {removal.lists.length > 1 ? 'esas listas' : 'esa lista'}, junto con su calificación, notas y datos.</span>
                     </p>
                 )}
                 {removal.won > 0 && (

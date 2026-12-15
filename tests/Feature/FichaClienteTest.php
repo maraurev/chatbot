@@ -38,7 +38,8 @@ class FichaClienteTest extends TestCase
         $this->seller = User::create(['name' => 'Ana', 'email' => 'ana@test.com', 'password' => 'secret123', 'role' => 'usuario', 'active' => true, 'permissions' => ['leads', 'conversations']]);
         $this->seller->lines()->attach($line->id);
 
-        $this->client = Contact::create(['phone' => '51921165772', 'name' => 'Marco', 'is_client' => true, 'client_since' => now(), 'client_rating' => 'malo', 'client_notes' => 'Debe una factura']);
+        $this->client = Contact::create(['phone' => '51921165772', 'name' => 'Marco']);
+        $this->markAs($this->client, 'malo', 'Debe una factura');
         $this->conv = Conversation::create(['contact_id' => $this->client->id, 'whatsapp_line_id' => $line->id, 'last_message_at' => now()]);
         $this->conv->messages()->create(['direction' => 'in', 'sender' => 'cliente', 'type' => 'text', 'body' => 'Mi RUC es 20512345678 y mi correo Compras@Inca.pe']);
         Lead::create(['contact_id' => $this->client->id, 'whatsapp_line_id' => $line->id, 'status' => 'ganado', 'interest' => 'Excavadora']);
@@ -47,8 +48,8 @@ class FichaClienteTest extends TestCase
 
     public function test_correo_y_ruc_se_detectan_solos_en_los_mensajes(): void
     {
-        app(ClientProfile::class)->autofill($this->client);
-        $data = $this->client->fresh()->client_data;
+        app(ClientProfile::class)->autofillContact($this->client);
+        $data = $this->fichaData($this->client);
 
         $this->assertSame(['v' => '20512345678', 'src' => 'chat'], $data['ruc_dni']);
         $this->assertSame(['v' => 'compras@inca.pe', 'src' => 'chat'], $data['correo']);
@@ -57,9 +58,9 @@ class FichaClienteTest extends TestCase
     public function test_lo_que_escribe_una_persona_no_se_sobrescribe(): void
     {
         $this->actingAs($this->seller)->put("/clientes/{$this->client->id}/datos", ['data' => ['correo' => 'gerencia@inca.pe']])->assertSessionHasNoErrors();
-        app(ClientProfile::class)->autofill($this->client->fresh());
+        app(ClientProfile::class)->autofillContact($this->client->fresh());
 
-        $this->assertSame(['v' => 'gerencia@inca.pe', 'src' => 'manual'], $this->client->fresh()->client_data['correo']);
+        $this->assertSame(['v' => 'gerencia@inca.pe', 'src' => 'manual'], $this->fichaData($this->client)['correo']);
 
         $this->actingAs($this->seller)->put("/clientes/{$this->client->id}/datos", ['data' => ['correo' => 'no-es-correo', 'ruc_dni' => '123']])
             ->assertSessionHasErrors(['data.correo', 'data.ruc_dni']);
@@ -71,14 +72,14 @@ class FichaClienteTest extends TestCase
 
         Lead::first()->update(['data' => ['rubro' => 'Construcción']]);
         $this->actingAs($this->admin)->post('/clientes/columnas', ['label' => 'Rubro', 'type' => 'text', 'visible_to_bot' => false])->assertSessionHas('ok');
-        $this->assertSame('Construcción', $this->client->fresh()->client_data['rubro']['v']);
+        $this->assertSame('Construcción', $this->fichaData($this->client)['rubro']['v']);
 
         $this->actingAs($this->admin)->post('/clientes/columnas', ['label' => 'Tamaño', 'type' => 'select'])->assertSessionHasErrors('options');
         $this->actingAs($this->admin)->post('/clientes/columnas', ['label' => ' rubro ', 'type' => 'text'])->assertSessionHasErrors('label');
 
         $f = ClientField::where('key', 'rubro')->first();
         $this->actingAs($this->admin)->delete("/clientes/columnas/{$f->id}");
-        $this->assertArrayNotHasKey('rubro', $this->client->fresh()->client_data);
+        $this->assertArrayNotHasKey('rubro', $this->fichaData($this->client));
 
         $this->actingAs($this->admin)->get('/clientes')->assertInertia(fn (Assert $p) => $p->has('fields', 2)->where('fields.0.key', 'ruc_dni'));
     }
@@ -90,16 +91,17 @@ class FichaClienteTest extends TestCase
         Http::fake(['*' => Http::response(['choices' => [['message' => ['role' => 'assistant', 'content' => "```json\n{\"direccion_de_obra\": \"Av. La Cultura 123, Cusco\"}\n```"]]], 'usage' => ['total_tokens' => 50]])]);
 
         $this->actingAs($this->admin)->post("/clientes/{$this->client->id}/detectar")->assertSessionHas('ok');
-        $data = $this->client->fresh()->client_data;
+        $data = $this->fichaData($this->client);
         $this->assertSame(['v' => 'Av. La Cultura 123, Cusco', 'src' => 'ia'], $data['direccion_de_obra']);
         $this->assertSame('chat', $data['correo']['src'], 'Correo y RUC ya salían de los mensajes, sin IA');
     }
 
     public function test_el_bot_ve_la_ficha_solo_con_el_permiso_del_perfil(): void
     {
-        app(ClientProfile::class)->autofill($this->client);
-        $hidden = ClientField::create(['label' => 'Límite de crédito', 'key' => 'limite', 'type' => 'number', 'visible_to_bot' => false, 'sort' => 9]);
-        $this->client->refresh()->update(['client_data' => $this->client->client_data + ['limite' => ['v' => '5000', 'src' => 'manual']]]);
+        app(ClientProfile::class)->autofillContact($this->client);
+        $hidden = ClientField::create(['contact_type_id' => \App\Models\ContactType::clients()->id, 'label' => 'Límite de crédito', 'key' => 'limite', 'type' => 'number', 'visible_to_bot' => false, 'sort' => 9]);
+        $m = $this->client->clientMembership();
+        $m->update(['data' => (array) $m->data + ['limite' => ['v' => '5000', 'src' => 'manual']]]);
         $profile = BotProfile::first();
         $build = fn () => app(PromptBuilder::class)->build($this->client->fresh(), null, $profile->fresh());
 

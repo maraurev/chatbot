@@ -4,7 +4,7 @@ import ChatThread from '../../components/Chat';
 import ConversationList from '../../components/ConversationList';
 import Icon from '../../components/Icon';
 import { StatusChip } from '../../components/lead';
-import { ClientCard, ClientChip, ClientWarning } from '../../components/client';
+import { ClientCard, ClientWarning, TagChips } from '../../components/client';
 import { MicButton, RecorderBar, useVoiceRecorder } from '../../components/VoiceRecorder';
 import RemovalModal from '../../components/RemovalModal';
 import ReactivateModal from '../../components/ReactivateModal';
@@ -40,7 +40,7 @@ export default function ConversationShow({ conversation: c, messages, list, lead
                                     <Chip tone="bg-violet-100 text-violet-800 dark:bg-violet-400/15 dark:text-violet-300" className="py-0!"><Icon name="bell-off" className="w-3 h-3" />Personal{c.personalNote ? ` · ${c.personalNote}` : ''}</Chip>
                                 ) : (
                                     <>
-                                        <ClientChip client={c.client} className="py-0!" />
+                                        <TagChips tags={c.tags} />
                                         {c.assignee ? <Chip tone="brand" className="py-0!">{c.assignee}</Chip> : <Chip tone="pool" className="py-0!">En la bolsa</Chip>}
                                         <Chip tone={c.botActive ? 'brand' : 'bg-chat-agent text-ink'} className="py-0!">{c.botActive ? 'Responde el bot' : 'Atiende una persona'}</Chip>
                                         {c.botActive && c.profileName && <Chip className="py-0!" title="Perfil de bot que atiende esta conversación">{c.profileName}</Chip>}

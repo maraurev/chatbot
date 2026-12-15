@@ -11,7 +11,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Limpieza automática (corre cada madrugada). Los CLIENTES nunca se tocan.
+ * Limpieza automática (corre cada madrugada). Los contactos guardados en alguna pestaña nunca se tocan.
  * - Archivos (audios, fotos, documentos) de quien no es cliente: después de N días.
  * - Conversaciones completas de quien no es cliente: después de N días sin mensajes, con sus leads (salvo los ganados).
  * - Conversaciones personales (familiares): después de unos pocos días.
@@ -60,7 +60,8 @@ class PurgeOldData extends Command
         $personalDays = $days('retention_personal_days', self::DEFAULT_PERSONAL_DAYS);
         $deletionDays = $days('retention_deletions_days', self::DEFAULT_DELETIONS_DAYS);
 
-        $notClient = fn ($q) => $q->whereHas('contact', fn ($c) => $c->where('is_client', false));
+        // Quien está en alguna pestaña (Clientes, Proveedores…) nunca se limpia
+        $notClient = fn ($q) => $q->whereHas('contact', fn ($c) => $c->whereDoesntHave('memberships'));
         $removed = ['archivos' => 0, 'conversaciones' => 0, 'personales' => 0, 'historial de eliminadas' => 0];
 
         // 0) Historial de conversaciones eliminadas

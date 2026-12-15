@@ -52,9 +52,9 @@ class ProcessIncomingMessage implements ShouldQueue
         }
 
         // Ficha del cliente: completa sola correo, RUC/DNI o teléfono si los escribió (sin IA)
-        if ($conversation->contact?->is_client) {
+        if ($conversation->contact?->memberships()->exists()) {
             try {
-                app(\App\Services\ClientProfile::class)->autofill($conversation->contact);
+                app(\App\Services\ClientProfile::class)->autofillContact($conversation->contact);
             } catch (\Throwable $e) {
                 report($e);
             }

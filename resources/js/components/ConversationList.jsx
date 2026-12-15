@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { Chip, cx, Empty } from './ui';
 import { route } from '../lib/route';
-import { ClientChip } from './client';
+import { TagChips } from './client';
 
 export default function ConversationList({ items, activeId }) {
     if (items.length === 0) return <Empty icon="chats" title="No hay conversaciones con estos filtros" />;
@@ -24,7 +24,7 @@ export default function ConversationList({ items, activeId }) {
                                     {c.line && <Chip className="py-0!">{c.line}</Chip>}
                                     {c.personal ? <Chip tone="bg-violet-100 text-violet-800 dark:bg-violet-400/15 dark:text-violet-300" className="py-0!">Personal{c.personalNote ? ` · ${c.personalNote}` : ''}</Chip> : (
                                         <>
-                                            <ClientChip client={c.client} className="py-0!" />
+                                            <TagChips tags={c.tags} />
                                             {c.assignee ? <Chip tone="brand" className="py-0!">{c.assignee}</Chip> : <Chip tone="pool" className="py-0!">Bolsa</Chip>}
                                             {!c.botActive && <Chip tone="bg-chat-agent text-ink" className="py-0!">Bot pausado</Chip>}
                                         </>

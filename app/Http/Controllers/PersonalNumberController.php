@@ -81,8 +81,8 @@ class PersonalNumberController extends Controller
             'personal_mode' => 'silenciar',
             'personal_note' => $request->input('note') ?: $contact->personal_note,
             'personal_lines' => null,
-            'is_client' => false,
         ])->save();
+        $contact->memberships()->get()->each->delete(); // un familiar no es cliente ni proveedor
         $contact->syncPersonalConversations();
 
         return back()->with('ok', 'Listo: el bot no atenderá este número. Sus mensajes quedan en Conversaciones › Personales.');
@@ -108,8 +108,8 @@ class PersonalNumberController extends Controller
             'personal_mode' => $data['mode'],
             'personal_note' => $data['note'] ?? null,
             'personal_lines' => ! empty($data['lines']) ? array_values(array_map('intval', $data['lines'])) : null,
-            'is_client' => false,
         ])->save();
+        $contact->memberships()->get()->each->delete();
         $contact->syncPersonalConversations();
     }
 }

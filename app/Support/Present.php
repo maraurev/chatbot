@@ -46,22 +46,45 @@ class Present
         ])->values()->all();
     }
 
-    /** Lo que el equipo ve del contacto en conversaciones y leads. */
+    /** Lo que el equipo ve del contacto en conversaciones y leads (con sus pestañas). */
     public static function client(Contact $c): array
     {
+        $m = $c->clientMembership();
+
         return [
             'id' => $c->id,
             'name' => $c->name,
             'phone' => $c->phone,
-            'isClient' => (bool) $c->is_client,
-            'rating' => $c->client_rating,
-            'ratingLabel' => $c->ratingLabel(),
-            'ratingTone' => self::RATING_TONES[$c->client_rating] ?? 'quiet',
-            'notes' => $c->client_notes,
-            'since' => $c->client_since?->format('d/m/Y'),
+            'isClient' => (bool) $m,
+            'rating' => $m?->rating,
+            'ratingLabel' => $m?->ratingLabel(),
+            'ratingTone' => self::RATING_TONES[$m?->rating] ?? 'quiet',
+            'notes' => $m?->notes,
+            'since' => $m?->since?->format('d/m/Y'),
             'personalMode' => $c->personal_mode,
             'personalNote' => $c->personal_note,
+            'memberships' => self::memberships($c),
         ];
+    }
+
+    /** Etiquetas de las pestañas donde está: [{typeId, label, rating, tone, notes}]. */
+    public static function memberships(?Contact $c): array
+    {
+        if (! $c) {
+            return [];
+        }
+        $c->loadMissing('memberships.type');
+
+        return $c->memberships->sortBy(fn ($m) => [$m->type?->sort, $m->contact_type_id])->map(fn ($m) => [
+            'id' => $m->id,
+            'typeId' => $m->contact_type_id,
+            'type' => $m->type?->name,
+            'label' => $m->type?->singular(),
+            'rating' => $m->rating,
+            'ratingLabel' => $m->ratingLabel(),
+            'tone' => self::RATING_TONES[$m->rating] ?? 'brand',
+            'notes' => $m->notes,
+        ])->values()->all();
     }
 
     public static function lead(Lead $l): array
@@ -73,7 +96,7 @@ class Present
             'summary' => $l->summary,
             'phone' => $l->contact?->phone,
             'test' => $l->contact?->channel === 'simulador',
-            'client' => $l->contact?->is_client ? ['rating' => $l->contact->client_rating, 'tone' => self::RATING_TONES[$l->contact->client_rating] ?? 'brand'] : null,
+            'tags' => self::memberships($l->contact),
             'line' => $l->line?->name,
             'lineId' => $l->whatsapp_line_id,
             'profile' => $l->profile?->name,
@@ -127,7 +150,7 @@ class Present
             'test' => $c->contact->channel === 'simulador',
             'personal' => (bool) $c->is_personal,
             'personalNote' => $c->is_personal ? $c->contact->personal_note : null,
-            'client' => $c->contact->is_client ? ['rating' => $c->contact->client_rating, 'tone' => self::RATING_TONES[$c->contact->client_rating] ?? 'brand'] : null,
+            'tags' => self::memberships($c->contact),
         ];
     }
 }

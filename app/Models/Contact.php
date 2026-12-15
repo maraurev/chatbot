@@ -45,6 +45,22 @@ class Contact extends Model
         return $this->hasMany(Lead::class);
     }
 
+    /** Pestañas en las que está (Clientes, Proveedores…). */
+    public function memberships(): HasMany
+    {
+        return $this->hasMany(ContactMembership::class);
+    }
+
+    /** Su ficha en la pestaña Clientes (la que reconoce el bot), si es cliente. */
+    public function clientMembership(): ?ContactMembership
+    {
+        $id = ContactType::clients()->id;
+
+        return $this->relationLoaded('memberships')
+            ? $this->memberships->firstWhere('contact_type_id', $id)
+            : $this->memberships()->where('contact_type_id', $id)->first();
+    }
+
     public function markedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'client_marked_by');
@@ -116,9 +132,10 @@ class Contact extends Model
         return $this->personal_mode !== null;
     }
 
+    /** Calificación como cliente (pestaña Clientes). */
     public function ratingLabel(): ?string
     {
-        return $this->client_rating ? (self::RATINGS[$this->client_rating] ?? $this->client_rating) : null;
+        return $this->clientMembership()?->ratingLabel();
     }
 
     /** WhatsApp envía los números sin "+" ni espacios: guardamos igual para que coincidan. */

@@ -84,6 +84,10 @@ Cada contacto es de uno de tres tipos:
 
 **Limpieza automática** (`php artisan app:limpiar`, cada día a las 04:10 con el cron de `schedule:run`; plazos en Configuración › Limpieza, 0 = nunca): archivos de no clientes a los 90 días, conversaciones de no clientes sin movimiento a los 180 días (los leads se conservan), conversaciones personales a los 7 días, historial de eliminadas a los 120 días. Los clientes nunca se borran. `--dry-run` solo cuenta.
 
+## Contactos por pestañas
+
+*Contactos* tiene una pestaña por tipo: **Clientes** (la del sistema, la que reconoce el bot; se puede renombrar, no eliminar), **Proveedores**, **Transportistas**… (solo admin crea, renombra, ordena o elimina). Cada pestaña es su propia tabla: columnas, calificación, notas, filtros, gráficos elegibles («Personalizar gráficos», incluido uno por columna) y exportación. Un contacto puede estar en varias pestañas, con datos propios en cada una; desde la tabla o la ficha se puede **mover** (conserva las columnas con el mismo nombre), **agregar también a** otra o **quitar** de una pestaña, siempre con aviso. En conversación y lead, «Guardar como…» pregunta en qué pestaña. Eliminar una pestaña borra su tabla (columnas y fichas) con aviso y confirmación; los contactos conservan sus conversaciones y leads. Guardado en cualquier pestaña, un contacto no se limpia automáticamente.
+
 ## Ficha del cliente
 
 En *Clientes › Columnas* (solo admin) se crean columnas propias (RUC/DNI y Correo vienen de inicio): texto, número, fecha, correo, teléfono, RUC/DNI o lista. Se completan solas, sin IA, desde los datos de sus pedidos y, para correo/RUC/DNI/teléfono, desde sus mensajes; las demás con el botón **Detectar con IA** en la ficha o a mano. Lo que escribe una persona nunca se sobrescribe (un punto azul/violeta marca lo detectado). Las columnas salen en la exportación.

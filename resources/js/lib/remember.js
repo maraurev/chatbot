@@ -33,16 +33,35 @@ function saved(path) {
     try { return storage()?.getItem(key(path)) || null; } catch { return null; }
 }
 
-export function setupRememberedFilters(initialPage) {
-    userId = initialPage?.props?.auth?.id ?? null;
-
-    // Entrada directa a la pantalla sin filtros (escribiendo la dirección o recargando): restaurar
-    const first = new URL(initialPage?.url ?? '/', window.location.origin);
-    let restoring = false;
-    if (PATHS.includes(first.pathname) && !first.search && saved(first.pathname)) {
-        restoring = true;
-        setTimeout(() => router.visit(`${first.pathname}?${saved(first.pathname)}`, { replace: true, preserveScroll: true }), 0);
+/** Página inicial que Inertia deja en el HTML (la propiedad del setup cambia entre versiones). */
+function readInitialPage(fallback) {
+    if (fallback?.url) return fallback;
+    try {
+        return JSON.parse(document.querySelector('script[data-page]')?.textContent ?? 'null') ?? {};
+    } catch {
+        return {};
     }
+}
+
+/**
+ * Entrada directa (escribiendo la dirección o recargando) a una pantalla sin filtros: si hay filtros
+ * guardados, ir a esa dirección antes de dibujar nada. Devuelve true si redirige.
+ */
+export function restoreBeforeStart() {
+    const page = readInitialPage();
+    userId = page?.props?.auth?.id ?? null;
+    const url = new URL(page?.url ?? window.location.href, window.location.origin);
+    const s = PATHS.includes(url.pathname) && !url.search ? saved(url.pathname) : null;
+    if (s) {
+        window.location.replace(`${url.pathname}?${s}`);
+        return true;
+    }
+    return false;
+}
+
+export function setupRememberedFilters(initial) {
+    const initialPage = readInitialPage(initial);
+    userId = initialPage?.props?.auth?.id ?? userId;
 
     // Desde el menú (visita normal, sin filtros en la dirección): ir directo a lo guardado
     router.on('before', (event) => {
@@ -63,8 +82,6 @@ export function setupRememberedFilters(initialPage) {
         if (!page?.url) return;
         userId = page?.props?.auth?.id ?? userId;
         const url = new URL(page.url, window.location.origin);
-        if (restoring && url.pathname === first.pathname && !url.search) return; // aún restaurando
-        restoring = false;
         saveFilters(url.pathname, url.search);
     };
     router.on('success', remember);

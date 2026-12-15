@@ -35,14 +35,6 @@ return new class extends Migration
             ['label' => 'RUC / DNI', 'key' => 'ruc_dni', 'type' => 'document', 'visible_to_bot' => true, 'sort' => 1, 'created_at' => now(), 'updated_at' => now()],
             ['label' => 'Correo', 'key' => 'correo', 'type' => 'email', 'visible_to_bot' => true, 'sort' => 2, 'created_at' => now(), 'updated_at' => now()],
         ]);
-
-        // Completar la ficha de los clientes que ya existen (de sus pedidos y mensajes, sin IA)
-        try {
-            $profile = app(\App\Services\ClientProfile::class);
-            \App\Models\Contact::where('is_client', true)->get()->each(fn ($c) => $profile->autofill($c));
-        } catch (\Throwable $e) {
-            report($e);
-        }
     }
 
     public function down(): void

@@ -33,7 +33,8 @@ class EliminarConversacionesTest extends TestCase
         $this->seller = User::create(['name' => 'Ana', 'email' => 'ana@test.com', 'password' => 'secret123', 'role' => 'usuario', 'active' => true, 'permissions' => ['leads', 'conversations']]);
         $this->seller->lines()->attach($line->id);
 
-        $contact = Contact::create(['phone' => '51911222333', 'name' => 'Pedro', 'is_client' => true]);
+        $contact = Contact::create(['phone' => '51911222333', 'name' => 'Pedro']);
+        $this->markAs($contact);
         $this->conv = Conversation::create(['contact_id' => $contact->id, 'whatsapp_line_id' => $line->id, 'assigned_user_id' => $this->seller->id, 'last_message_at' => now()]);
         $this->conv->messages()->create(['direction' => 'in', 'sender' => 'cliente', 'type' => 'text', 'body' => 'hola']);
         Storage::disk('local')->put("media/{$this->conv->id}/foto.jpg", 'x');

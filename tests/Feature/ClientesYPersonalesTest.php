@@ -153,7 +153,7 @@ class ClientesYPersonalesTest extends TestCase
         $this->actingAs($this->seller)->post("/contactos/{$conv->contact_id}/cliente", ['name' => 'Juan Quispe', 'rating' => 'malo', 'notes' => 'Pidió crédito y no pagó'])->assertSessionHas('ok');
         $contact = $conv->contact->fresh();
         $this->assertTrue($contact->is_client);
-        $this->assertSame($this->seller->id, $contact->client_marked_by);
+        $this->assertSame($this->seller->id, $contact->clientMembership()->marked_by);
 
         // Vuelve a escribir: el bot sabe quién es, pero no la calificación ni las notas internas
         $this->webhook('51955666777', 'Hola, necesito otra máquina');
@@ -172,7 +172,8 @@ class ClientesYPersonalesTest extends TestCase
 
     public function test_cliente_que_escribe_a_otra_linea_va_a_su_asesor_anterior(): void
     {
-        $contact = Contact::create(['phone' => '51944555666', 'name' => 'Rosa', 'is_client' => true, 'client_since' => now()]);
+        $contact = Contact::create(['phone' => '51944555666', 'name' => 'Rosa']);
+        $this->markAs($contact);
         Lead::create(['contact_id' => $contact->id, 'whatsapp_line_id' => $this->line->id, 'assigned_user_id' => $this->seller->id, 'status' => 'ganado']);
 
         $this->webhook('51944555666', 'hola', '2002');
@@ -198,7 +199,7 @@ class ClientesYPersonalesTest extends TestCase
         $this->actingAs($this->admin)->get("/clientes/{$conv->contact_id}")->assertInertia(fn (Assert $p) => $p->component('Clients/Show')->where('client.notes', 'Paga puntual'));
         $this->actingAs($other)->get("/clientes/{$conv->contact_id}")->assertNotFound();
 
-        $this->actingAs($this->admin)->delete("/contactos/{$conv->contact_id}/cliente")->assertRedirect(route('clients.index'));
+        $this->actingAs($this->admin)->delete("/contactos/{$conv->contact_id}/cliente")->assertRedirect(route('clients.index', ['tipo' => \App\Models\ContactType::clients()->id]));
         $this->assertFalse($conv->contact->fresh()->is_client);
     }
 
@@ -207,7 +208,10 @@ class ClientesYPersonalesTest extends TestCase
     public function test_limpieza_borra_lo_viejo_de_no_clientes_y_nunca_de_clientes(): void
     {
         $make = function (string $phone, bool $client, int $daysAgo, bool $personal = false) {
-            $contact = Contact::create(['phone' => $phone, 'is_client' => $client]);
+            $contact = Contact::create(['phone' => $phone]);
+            if ($client) {
+                $this->markAs($contact);
+            }
             $conv = Conversation::create(['contact_id' => $contact->id, 'whatsapp_line_id' => $this->line->id, 'last_message_at' => now()->subDays($daysAgo), 'is_personal' => $personal]);
             Storage::disk('local')->put("media/{$conv->id}/a.ogg", 'x');
             $msg = $conv->messages()->create(['direction' => 'in', 'sender' => 'cliente', 'type' => 'audio', 'body' => '', 'media_path' => "media/{$conv->id}/a.ogg"]);

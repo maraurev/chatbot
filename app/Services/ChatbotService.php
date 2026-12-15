@@ -407,8 +407,8 @@ class ChatbotService
         $lead->save();
 
         // Cliente guardado: lo que dio en el pedido completa su ficha (sin pisar lo que editó una persona)
-        if ($contact->is_client) {
-            app(\App\Services\ClientProfile::class)->autofill($contact->fresh());
+        if ($contact->memberships()->exists()) {
+            app(\App\Services\ClientProfile::class)->autofillContact($contact->fresh());
         }
 
         return ['ok' => true, 'lead_id' => $lead->id, 'datos_faltantes' => $missing];

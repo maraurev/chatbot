@@ -2,7 +2,7 @@ import { Head, Link, router, useForm, usePage, usePoll } from '@inertiajs/react'
 import { useState } from 'react';
 import ChatThread from '../../components/Chat';
 import { StatusChip, takeLead } from '../../components/lead';
-import { ClientChip, ClientModal, ClientWarning } from '../../components/client';
+import { ClientWarning, SaveAsModal, TagChips } from '../../components/client';
 import Icon from '../../components/Icon';
 import RemovalModal from '../../components/RemovalModal';
 import SaveBar from '../../components/SaveBar';
@@ -34,7 +34,7 @@ export default function LeadShow({ lead, conversation, fields, otherData, canMan
                     <div className="flex-1 min-w-[220px]">
                         <div className="flex flex-wrap items-center gap-2">
                             <StatusChip status={lead.status} />
-                            <ClientChip client={lead.client} />
+                            <TagChips tags={lead.tags} />
                             {lead.inPool ? <Chip tone="pool">En la bolsa</Chip> : <Chip>{lead.assignee}</Chip>}
                             <Chip>{lead.line ?? 'Sin línea'}</Chip>
                             {lead.profile && <Chip>{lead.profile}</Chip>}
@@ -46,9 +46,8 @@ export default function LeadShow({ lead, conversation, fields, otherData, canMan
                         </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                        {contact && (contact.isClient
-                            ? <Button variant="quiet" size="sm" href={route('clients.show', contact.id)}><Icon name="star" className="w-3.5 h-3.5" />Historial del cliente</Button>
-                            : <Button variant="quiet" size="sm" onClick={() => setClientOpen(true)}><Icon name="user-check" className="w-3.5 h-3.5" />Guardar como cliente</Button>)}
+                        {contact && contact.memberships?.length > 0 && <Button variant="quiet" size="sm" href={route('clients.show', contact.id)}><Icon name="star" className="w-3.5 h-3.5" />Ver ficha</Button>}
+                        {contact && <Button variant="quiet" size="sm" onClick={() => setClientOpen(true)}><Icon name="user-check" className="w-3.5 h-3.5" />Guardar como…</Button>}
                         {lead.channel === 'whatsapp' && <a target="_blank" rel="noopener" href={`https://wa.me/${phone}`} className="inline-flex items-center rounded-control font-semibold px-3 py-1.5 text-xs bg-surface border border-line hover:bg-raised">Abrir en WhatsApp</a>}
                         {lead.inPool && <Button variant="pool" onClick={() => takeLead(lead)}>Tomar este lead</Button>}
                         {auth.isAdmin && (
@@ -66,7 +65,7 @@ export default function LeadShow({ lead, conversation, fields, otherData, canMan
                 <ClientWarning contact={contact} className="mt-4" />
             </Card>
             <RemovalModal open={deleting} onClose={() => setDeleting(false)} title="Eliminar lead" who={lead.name || lead.phone} removal={removal} url={route('leads.destroy', lead.id)} />
-            {contact && <ClientModal open={clientOpen} onClose={() => setClientOpen(false)} contact={contact} ratings={ratings} suggestedName={lead.name} />}
+            {contact && <SaveAsModal open={clientOpen} onClose={() => setClientOpen(false)} contact={contact} ratings={ratings} suggestedName={lead.name} />}
 
             <div className="grid lg:grid-cols-5 gap-6">
                 <Card className="lg:col-span-2 p-4 sm:p-6 h-fit">

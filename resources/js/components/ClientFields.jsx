@@ -25,26 +25,31 @@ export function FieldValue({ field, entry }) {
 
 const inputType = { number: 'number', date: 'date', email: 'email', phone: 'tel' };
 
-/** Ficha del cliente editable (en su página), con "Detectar con IA". */
-export function ClientDataCard({ client, fields }) {
+/** Ficha editable de un contacto en una pestaña, con "Detectar con IA". */
+export function ClientDataCard({ contactId, typeId, data, fields, title = 'Ficha' }) {
+    const client = { id: contactId, data };
     const initial = () => Object.fromEntries(fields.map((f) => [f.key, client.data[f.key]?.value ?? '']));
     const form = useForm({ data: initial() });
     const [detecting, setDetecting] = useState(false);
     useEffect(() => { if (!form.isDirty) form.setData('data', initial()); }, [JSON.stringify(client.data)]);
 
     const set = (k, v) => form.setData('data', { ...form.data.data, [k]: v });
-    const save = (e) => { e.preventDefault(); form.put(route('clients.data', client.id), { preserveScroll: true, onSuccess: () => form.setDefaults() }); };
+    const save = (e) => {
+        e.preventDefault();
+        form.transform((d) => ({ ...d, type_id: typeId }));
+        form.put(route('clients.data', client.id), { preserveScroll: true, onSuccess: () => form.setDefaults() });
+    };
     const detect = () => {
         setDetecting(true);
-        router.post(route('clients.detect', client.id), {}, { preserveScroll: true, onFinish: () => setDetecting(false) });
+        router.post(route('clients.detect', client.id), { type_id: typeId }, { preserveScroll: true, onFinish: () => setDetecting(false) });
     };
     const empty = fields.some((f) => !client.data[f.key]);
 
-    if (!fields.length) return null;
+    if (!fields.length) return <p className="text-sm text-muted">Esta pestaña aún no tiene columnas. Un administrador puede agregarlas con el botón Columnas.</p>;
     return (
         <form onSubmit={save} className="space-y-3">
             <div className="flex items-center gap-2">
-                <h2 className="font-semibold flex-1">Ficha del cliente</h2>
+                <h3 className="font-semibold flex-1">{title}</h3>
                 {empty && <Button variant="quiet" size="sm" onClick={detect} loading={detecting} title="La IA lee la conversación y completa las columnas vacías"><Icon name="sparkles" className="w-3.5 h-3.5" />Detectar con IA</Button>}
             </div>
             {fields.map((f) => {
@@ -76,7 +81,7 @@ export function ClientDataCard({ client, fields }) {
 }
 
 /** Clientes › Columnas (solo administradores): crear, renombrar, ordenar y borrar columnas de la ficha. */
-export default function ColumnsModal({ open, onClose, fields, types }) {
+export default function ColumnsModal({ open, onClose, fields, types, typeId, typeName }) {
     const [editing, setEditing] = useState(null); // null | 'new' | campo
     const [removing, setRemoving] = useState(null);
     useEffect(() => { if (!open) { setEditing(null); setRemoving(null); } }, [open]);
@@ -84,12 +89,12 @@ export default function ColumnsModal({ open, onClose, fields, types }) {
     const move = (f, dir) => router.post(route('client-fields.move', f.id), { dir }, { preserveScroll: true, preserveState: true });
 
     return (
-        <Modal open={open} onClose={onClose} title="Columnas de la ficha del cliente"
+        <Modal open={open} onClose={onClose} title={`Columnas de ${typeName}`}
                footer={<Button variant="quiet" onClick={onClose}>Listo</Button>}>
             <div className="space-y-4 text-sm">
-                <p className="text-muted">Correo, RUC/DNI y teléfono se completan solos desde sus pedidos y mensajes. Las demás columnas puedes llenarlas a mano o con «Detectar con IA» en la ficha de cada cliente.</p>
+                <p className="text-muted">Cada pestaña tiene sus propias columnas. Correo, RUC/DNI y teléfono se completan solos desde sus pedidos y mensajes; las demás, a mano o con «Detectar con IA» en la ficha.</p>
                 {editing ? (
-                    <ColumnForm field={editing === 'new' ? null : editing} types={types} onDone={() => setEditing(null)} />
+                    <ColumnForm field={editing === 'new' ? null : editing} types={types} typeId={typeId} onDone={() => setEditing(null)} />
                 ) : (
                     <>
                         <ul className="divide-y divide-line border border-line rounded-control">
@@ -124,12 +129,12 @@ export default function ColumnsModal({ open, onClose, fields, types }) {
     );
 }
 
-function ColumnForm({ field, types, onDone }) {
+function ColumnForm({ field, types, typeId, onDone }) {
     const form = useForm({ label: field?.label ?? '', type: field?.type ?? 'text', options: field?.options ?? [], visible_to_bot: field?.visible_to_bot ?? true });
     const [optionsText, setOptionsText] = useState((field?.options ?? []).join('\n'));
     const submit = (e) => {
         e?.preventDefault();
-        form.transform((d) => ({ ...d, options: optionsText.split('\n').map((o) => o.trim()).filter(Boolean) }));
+        form.transform((d) => ({ ...d, type_id: typeId, options: optionsText.split('\n').map((o) => o.trim()).filter(Boolean) }));
         const opts = { preserveScroll: true, preserveState: true, onSuccess: onDone };
         field ? form.put(route('client-fields.update', field.id), opts) : form.post(route('client-fields.store'), opts);
     };

@@ -68,6 +68,11 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/clientes/exportar', [\App\Http\Controllers\ClientController::class, 'export'])->name('clients.export');
         // Ficha del cliente: columnas propias (solo admin), edición manual y detección con IA
         Route::post('/clientes/columnas', [\App\Http\Controllers\ClientFieldController::class, 'store'])->name('client-fields.store');
+        // Pestañas (Clientes, Proveedores…), cada una con su tabla (solo admin)
+        Route::post('/clientes/pestanas', [\App\Http\Controllers\ContactTypeController::class, 'store'])->name('contact-types.store');
+        Route::put('/clientes/pestanas/{type}', [\App\Http\Controllers\ContactTypeController::class, 'update'])->name('contact-types.update');
+        Route::post('/clientes/pestanas/{type}/mover', [\App\Http\Controllers\ContactTypeController::class, 'move'])->name('contact-types.move');
+        Route::delete('/clientes/pestanas/{type}', [\App\Http\Controllers\ContactTypeController::class, 'destroy'])->name('contact-types.destroy');
         Route::put('/clientes/columnas/{field}', [\App\Http\Controllers\ClientFieldController::class, 'update'])->name('client-fields.update');
         Route::post('/clientes/columnas/{field}/mover', [\App\Http\Controllers\ClientFieldController::class, 'move'])->name('client-fields.move');
         Route::delete('/clientes/columnas/{field}', [\App\Http\Controllers\ClientFieldController::class, 'destroy'])->name('client-fields.destroy');
@@ -80,6 +85,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::middleware('module:leads,conversations')->group(function () {
         Route::post('/contactos/{contact}/cliente', [\App\Http\Controllers\ClientController::class, 'store'])->name('clients.store');
         Route::delete('/contactos/{contact}/cliente', [\App\Http\Controllers\ClientController::class, 'destroy'])->name('clients.destroy');
+        Route::post('/contactos/{contact}/mover', [\App\Http\Controllers\ClientController::class, 'move'])->name('clients.move');
     });
 
     Route::middleware('module:conversations')->group(function () {

@@ -36,12 +36,13 @@ class ClientesEstadisticasTest extends TestCase
 
     private function client(string $phone, string $name, array $leads, ?string $rating = null): Contact
     {
-        $c = Contact::create(['phone' => $phone, 'name' => $name, 'is_client' => true, 'client_since' => now(), 'client_rating' => $rating]);
+        $c = Contact::create(['phone' => $phone, 'name' => $name]);
+        $m = $this->markAs($c, $rating);
         Conversation::create(['contact_id' => $c->id, 'whatsapp_line_id' => $this->line->id, 'last_message_at' => now()]);
         foreach ($leads as $l) {
             Lead::create(['contact_id' => $c->id, 'whatsapp_line_id' => $this->line->id] + $l);
         }
-        app(\App\Services\ClientProfile::class)->autofill($c);
+        app(\App\Services\ClientProfile::class)->autofill($m->load('contact'));
 
         return $c->fresh();
     }
@@ -119,7 +120,7 @@ class ClientesEstadisticasTest extends TestCase
 
         $c->refresh();
         $this->assertFalse($c->is_client);
-        $this->assertNull($c->client_rating);
+        $this->assertSame(0, $c->memberships()->count(), 'Sale de todas sus pestañas');
         $this->actingAs($this->admin)->get('/clientes')->assertInertia(fn (Assert $p) => $p->where('total', 0));
     }
 }

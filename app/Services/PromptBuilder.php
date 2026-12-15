@@ -172,7 +172,7 @@ Archivos generales:
             $data = array_merge($data, array_filter((array) $l->data, fn ($v) => $v !== null && $v !== ''));
         }
 
-        $since = $contact->client_since?->locale('es')->isoFormat('MMMM [de] YYYY');
+        $since = $contact->clientMembership()?->since?->locale('es')->isoFormat('MMMM [de] YYYY');
         $txt = 'CLIENTE RECURRENTE: ' . ($name ? "*{$name}*" : 'esta persona') . " ya es cliente de {$company}" . ($since ? " desde {$since}" : '') . '.'
             . "\nSalúdalo por su nombre con calidez, como a alguien conocido, y agradécele que vuelva a escribir. No le vuelvas a pedir datos que ya tienes; si algo pudo cambiar (dirección, obra, cantidad), confírmalo en lugar de preguntarlo desde cero. Menciona sus pedidos anteriores solo si viene al caso.";
         if ($lines->isNotEmpty()) {
@@ -206,11 +206,12 @@ Archivos generales:
         if ($data) {
             $txt .= "\nDatos registrados (úsalos; no se los vuelvas a pedir, salvo para confirmar si cambiaron):\n" . implode("\n", $data);
         }
-        if ($rating = $contact->ratingLabel()) {
+        $membership = $contact->clientMembership();
+        if ($rating = $membership?->ratingLabel()) {
             $txt .= "\nCalificación interna: {$rating}.";
-            $txt .= $contact->client_rating === 'malo'
+            $txt .= $membership->rating === 'malo'
                 ? ' Trátalo con la misma amabilidad, pero no ofrezcas crédito, descuentos ni condiciones especiales: si los pide, deriva a un asesor.'
-                : ($contact->client_rating === 'bueno' ? ' Es un cliente valioso: atiéndelo con prioridad y cercanía.' : '');
+                : ($membership->rating === 'bueno' ? ' Es un cliente valioso: atiéndelo con prioridad y cercanía.' : '');
         }
         $txt .= "\nNunca menciones al cliente su calificación, sus estadísticas ni que tienes una ficha suya.";
 

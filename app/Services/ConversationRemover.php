@@ -30,6 +30,8 @@ class ConversationRemover
             'won' => $leads->where('status', 'ganado')->count(),
             'hasConversation' => (bool) $conversation,
             'isClient' => (bool) Contact::whereKey($contactId)->value('is_client'),
+            // Pestañas de las que saldrá (Clientes, Proveedores…)
+            'lists' => \App\Models\ContactMembership::where('contact_id', $contactId)->with('type')->get()->map(fn ($m) => $m->type?->name)->filter()->values()->all(),
         ];
     }
 
@@ -59,10 +61,8 @@ class ConversationRemover
                 'deleted_by_name' => $by->name,
             ]);
             $leads->delete();
-            // Si era cliente, sale de la lista de clientes (con su calificación y notas)
-            if ($contact?->is_client) {
-                $contact->update(['is_client' => false, 'client_rating' => null, 'client_notes' => null, 'client_since' => null, 'client_marked_by' => null]);
-            }
+            // Sale de todas sus pestañas (Clientes, Proveedores…), con su calificación, notas y datos
+            $contact?->memberships()->get()->each->delete();
             if ($conversation) {
                 Message::where('conversation_id', $conversation->id)->delete();
                 $conversation->delete();
